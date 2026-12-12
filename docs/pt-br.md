@@ -4,6 +4,8 @@ As edições consultadas de *The Lost Chapters* para Xbox não listam português
 
 A GameVicio publicou uma tradução dos menus e das legendas para Windows. A compatibilidade dos arquivos com o Xbox ainda precisa ser verificada. A página de *Fable Anniversary* no Steam lista interface e legendas oficiais em PT-BR. [GameVicio](https://www.gamevicio.com/traducoes/) · [Ficha da tradução](https://g.ggames.com.br/files/file/555-traducao-fable-the-lost-chapters-ptbr/) · [Anniversary no Steam](https://store.steampowered.com/app/288470/Fable_Anniversary/)
 
+Na imagem disponível, o texto de Xbox usa `text.biz`. Confirmei que o banco descompacta para `BIGB` e que o executável inglês referencia `Data/eang`. Veja os caminhos, hashes e resultados em [Análise da imagem de Xbox](analise-da-imagem-xbox.md).
+
 ## Teste de localização
 
 1. Inventariar a árvore `data/` do Xbox com `tools/Inspect-Game.ps1`. Procurar `text.big`, fontes e configuração de idioma. Identificar qual pasta é lida na revisão escolhida.
