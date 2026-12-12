@@ -1,0 +1,11 @@
+/game/*
+!/game/README.md
+/work/
+/build/
+/dist/
+/references/*.tar.gz
+/references/src/
+*.xbe
+*.iso
+*.xiso
+
