@@ -3,8 +3,12 @@
 /work/
 /build/
 /dist/
+/INSTALACOES-LOCAIS.md
+/debug.log
+__pycache__/
 /references/*.tar.gz
 /references/src/
+/references/Xrecomp-*/
 *.xbe
 *.iso
 *.xiso

@@ -49,10 +49,10 @@ O banco de Windows e o banco inglês de Xbox descompactado têm as mesmas **28.9
 
 ## Cópia europeia do Jogo 4
 
-O SHA-1 da ISO integral extraída é `44a36f34164305158a9da1fedd07505e79ef5410`, igual ao da edição europeia En/Fr catalogada como `MS20902E`. Separei a partição de jogo de 387 MiB em diante para criar `work/xemu/jogo4/Fable-Europe.xiso.iso`. A ISO integral e o `.7z` foram preservados. [Redump](https://redump.info/disc/29622) · [Imagens de disco no xemu](https://xemu.app/docs/disc-images/#about-redump-isos)
+O SHA-1 da ISO integral extraída é `44a36f34164305158a9da1fedd07505e79ef5410`, igual ao da edição europeia En/Fr catalogada como `MS20902E`. Separei a partição de jogo de 387 MiB em diante para criar `work/xemu/jogo4/Fable-Europe.xiso.iso`. O `.7z` com a ISO integral está em `game/Jogo 4`. [Redump](https://redump.info/disc/29622) · [Imagens de disco no xemu](https://xemu.app/docs/disc-images/#about-redump-isos)
 
 O `default.xbe` dessa cópia é o próprio *Fable: The Lost Chapters*, com Title ID `4D5300D1`, região PAL (`4`) e versão `2` no certificado. Seu SHA-256 é `631de20a7a2a52556a9e25bafc460c6583380ce87bde65f00082edb4c8010358`. O banco descompactado de `Data/lang/English/text.biz` é idêntico ao banco inglês já estudado da imagem modificada. Assim, a comparação com o `text.big` de Windows também vale para a edição europeia limpa.
 
-O xemu 0.8.140 iniciou a XISO limpa e reproduziu os logotipos e a abertura. A configuração `work/xemu/jogo4/jogo4.toml` usa um HD de teste separado e vincula o teclado à porta 1. Os comandos de teclado automatizados não avançaram para uma partida nova durante o teste. Ainda falta validar Oakvale nessa edição.
+O xemu 0.8.140 iniciou a XISO limpa e reproduziu os logotipos e a abertura. A configuração `work/xemu/jogo4/jogo4.toml` usa um HD de teste separado e vincula o teclado à porta 1. A gravação de 13 de dezembro de 2026 confirmou **Oakvale jogável em inglês**. À `1:07` o diálogo inicial com o pai já aparece na vila, a `2:13` há movimentação com o HUD visível e a `2:36` o jogo reconhece a primeira boa ação. A `2:58` aparecem listras verticais brancas em parte da tela de diálogo, semelhantes às vistas na variante russa. A inspeção da gravação validou gameplay e legendas, com áudio fora do escopo dessa checagem.
 
-O próximo teste do recomp deve usar o `default.xbe` desta cópia limpa como referência. Para a localização, o banco alvo passa a ser `Data/lang/English/text.biz`.
+Esta é a referência emulada para o recomp com o `default.xbe` da cópia limpa. Para a localização, o banco alvo é `Data/lang/English/text.biz`. O próximo marco é repetir o trecho de Oakvale com o código recompilado e validar uma legenda de teste em PT-BR.
