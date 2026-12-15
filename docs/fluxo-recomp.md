@@ -136,6 +136,84 @@ $variante = 'controle-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
 
 ## Carregamento de Oakvale
 
+### Repetição rápida no Windows, 15 de dezembro de 2026
+
+Use as variáveis do [teste de controle](#controle-usb-no-windows-em-15-de-dezembro) até a definição de `$variante`. Substitua a chamada final por este trecho para pular os vídeos e evitar a descompressão dos dois maiores arquivos gráficos. Use uma variante nova por teste.
+
+```powershell
+$env:RECOMP_XMV = 'skip'
+& '.\tools\windows\Run-NativeTest.ps1' -Variant $variante -CachedGraphics -PtBr -Seconds 240 -Executable 'work/recomp/fable-eu/project/build/title_4d5300d1.exe'
+```
+
+Em outro terminal, use o nome da pasta recém-criada em `work/recomp/windows-mingw/nv2a-wait-01/`. Acrescente `start:1200` em ASCII ao arquivo `pad.txt` dessa pasta na tela de título. Acrescente `a:250` em outra linha quando DONE estiver selecionado. Aguarde o watchdog (saída 3). Para examinar possíveis retornos da pilha, passe o caminho de `err.log` a `work/toolchain/python/tools/python.exe tools/windows/inspect-watchdog.py`. O script confere o SHA-256 do XBE e procura instruções CALL que terminam nos valores GS. A pilha também contém dados e retornos antigos. Confirme cada candidato no código gerado.
+
+- `-CachedGraphics` inclui `-WarmCache` e copia apenas `graphics.big` e `xbox/textures.big` da subpasta de gráficos de `controle02/saves/Cache` sobre a cópia do cache de `ohci`. Preserve ambas as fontes. Com o cache de `ohci` sozinho, `oak05` ainda lia arquivos de som aos 245 s. Em `oak03`, com os vídeos completos, a leitura chegou a `dialogue.lut` aos 360 s. Nenhuma dessas amostras representa a parada final.
+- `-PtBr` copia cerca de 3,5 GB de dados por execução e substitui somente `Data/lang/English/text.biz` na cópia. O script separa o `text.big` inglês do cache copiado para o jogo regenerá-lo. Sem `-PtBr`, a junção continua apontando para os dados originais. O executável é o mesmo nos dois idiomas. A comparação byte a byte confirmou o XBE original e o banco do overlay dentro da XISO validada.
+- Em `oak06pt`, o perfil Padrão foi salvo em `saves/UDATA/4d5300d1/12E2173E177B/Profile.bin`. As capturas `work/evidencias/2026-12-15-oak06pt-{4,9,18,32}.png` mostram título, perfil e dicas com acentos. DONE, Select e Back ainda aparecem em inglês. Os vídeos pulados e a falta de partida jogável impedem avaliar vozes e diálogos nesta execução.
+
+### Espera pela lista em 0x00269210
+
+As duas execuções usaram o mesmo executável com `mirror`, `-CachedGraphics` e `RECOMP_XMV=skip`. O último caminho registrado foi `StartOakValeEast.tng`, depois de West e MemorialGarden. Os valores iniciais são as últimas amostras disponíveis antes desse caminho. Os finais são as últimas antes do watchdog. Os testes se sobrepuseram no tempo e não servem como comparação de desempenho.
+
+| Execução | Watchdog | Apresentações finais | GET = PUT | Relatórios USB | Ordinal 277 | Ordinal 294 |
+| --- | ---: | ---: | --- | ---: | ---: | ---: |
+| oak06pt | 210 s | 344 | 00A09518 | 10.477 → 34.505 | 3.373.665 → 46.100.246 | 3.376.049 → 46.102.803 |
+| oak07en | 170 s | 334 | 00A212FC | 12.215 → 26.912 | 3.329.466 → 32.549.103 | 3.332.000 → 32.550.498 |
+
+Ambos terminaram com saída 3. Os ESP foram `0124ECC0` e `0124ECAC`. Nas duas pilhas, os slots GS `0124ED0C`, `0124ED04` e `0124ECF0` contêm `00269224`, `000738F6` e `0012C607`. O primeiro é o retorno da chamada a `sub_000738E0`, que percorre callbacks entre os ponteiros de `009A514C` e `009A5150`. O callback em `0012C5F0` chama `sub_0012C610`. Esta visita até três objetos, chama `sub_000487C0` e `sub_00048850` e depois chama `sub_000603F0`. Isso explica a frequência dos ordinais de seção crítica durante a espera.
+
+O XBE e o C gerado em `src/recomp/gen/recomp_0101.c` e `recomp_0117.c` mostram a condição de saída. A chamada em `002691FB` insere um nó via `sub_002BE920`. No laço de `sub_002688E0` em `00269210`, considere `obj = MEM32(edi + 0xBC)` e `head = MEM32(obj + 0x14)`. A função `sub_002BE7D0` retorna verdadeiro enquanto `MEM32(head) != head`. Nesse caso o jogo executa os callbacks, chama o método virtual em `MEM32(MEM32(obj) + 4)` no endereço `0026922C` e volta ao teste. Com a lista vazia, segue para `00269231`.
+
+### Troca de pilha do carregador no Windows
+
+Em `oak08pt/err.log`, a linha 15270 registra `StartOakValeEast.tng`. A linha seguinte registra `[STACK] stack switch at 0x0004B44E to 0x000939E0: this host has no stack switch`. A mesma mensagem aparece em `controle02`, `oak06pt` e `oak07en`. Ela já estava nos logs anteriores e passou despercebida na primeira análise. O script `inspect-watchdog.py` agora inclui as linhas STACK e peek.
+
+Na amostra do watchdog de 230 s, os slots de pilha `0124ED14` e `0124EDB4` apontavam para `1E3E5F58`. O campo +BC continha `0C4074E0`, com sentinela `0840D5D8` em +14. A tabela virtual instalada pelo construtor em `002BEFD4` é `0088E73C`. O valor de `0088E740` confirmou o método `000938B0` chamado em `0026922C`. Esses endereços de heap são específicos da execução.
+
+1. O método `000938B0` passa pelo agendador `000939A0`, que chama `0004B490` para copiar a pilha da fibra e invocar `0004B440`.
+2. Em `recomp_0014.c`, o código já reconhece a troca via `00990A8C` e chama `recomp_stack_switch_ret`. O snapshot do XRecomp seleciona uma implementação sem troca em Windows. O retorno C acaba voltando para o chamador anterior. O documento local `docs/technical/stack-switching.md` do XRecomp descreve esse caso específico de Fable.
+3. Na pilha da fibra, `000939E0` deveria chamar o método virtual +10 em `00093A2F`. A tabela aponta para `002BF240`. Ambos os endereços estão no dispatcher gerado. Não forçar a saída do laço nem remover itens da fila.
+
+`tools/windows/build-fibers.py` prepara uma cópia do módulo do runtime em `work/recomp/windows-mingw/nv2a-wait-01/win32_fibers.c`. A variante usa fibras Win32 e reaproveita o algoritmo de seleção por pilha salva, os quadros e o tratamento de exceções do snapshot. O destino é `fibers.exe`, separado do título de referência. O primeiro build foi bloqueado pelo Windows antes da compilação de C (evento 3077, `cc1.exe` ao carregar `libmpfr-6.dll`). A validação deve procurar a criação do contexto em `000939E0`, novos pedidos após East e a retomada de quadros. A ausência do aviso sozinha não comprova a correção.
+
+### Teste de fibras Win32 e monitor D3D
+
+O Clang portátil 22.1.8 compilou o módulo com `-femulated-tls` para acessar o mesmo `__emutls_v.g_cpu` dos objetos MinGW. A linkedição usa o driver GCC com a lista local `title-link.rsp`. As variantes preservam o título original e o código do snapshot. O build precisa dos objetos e das bibliotecas locais já compilados.
+
+Em `oak09pt`, `fibers.exe` com `mirror` criou o primeiro contexto em `000939E0` logo após East. O log registrou pelo menos 64 contextos, leituras de áudio de Oakvale e `dream_sequence_comp.xmv`. A apresentação passou de 347 para 714 quadros. O watchdog de 210 segundos encontrou o retorno `000A207D` da chamada a `00855260`. O último quadro observado tinha fundo preto e o ícone de carregamento. No modo `mirror`, o runtime retorna antes de registrar o tratamento dos métodos por software em `recomp_d3d_service.c`.
+
+Para repetir a variante com o monitor D3D em uma sessão PowerShell nova, use os comandos abaixo. A primeira linha recompila somente os dois módulos experimentais e refaz a linkedição. Para usar o binário pronto, comece na segunda linha.
+
+```powershell
+& .\work\toolchain\python\tools\python.exe .\tools\windows\build-fibers.py --d3d
+$env:RECOMP_XMV = 'skip'
+$env:RECOMP_D3D_DEVICE_PTR = '0x862288'
+$env:RECOMP_D3D_FENCE = $null
+$env:FABLE_DIAG_D3D_WATCH = '1'
+$env:RECOMP_USB_PADS = '1'
+$env:RECOMP_USB_TRACE = '1'
+$env:RECOMP_USB_STATS = '1'
+$env:RECOMP_INPUT_DIAG = '1'
+$env:RECOMP_PAD_LIVE = 'pad.txt'
+$env:RECOMP_FB_WINDOW = '1'
+$env:RECOMP_FB_DUMP = 'frame'
+$env:RECOMP_PB_REPORT_MS = '2000'
+$variante = 'oak-pt-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
+& .\tools\windows\Run-NativeTest.ps1 -Variant $variante -CachedGraphics -PtBr -Seconds 420 -Executable 'work/recomp/windows-mingw/nv2a-wait-01/fibers-d3d.exe'
+```
+
+Na pasta da execução, use `start:1200` e depois `a:450` conforme as telas. Em `oak10pt` o monitor confirmou o dispositivo `0085FDE0` e o semáforo `80006000`. Os primeiros relatórios mostram os métodos atendidos, incluindo callbacks do tipo 6. Para repetir o controle `oak09pt`, compile sem `--d3d`, selecione `fibers.exe`, defina `RECOMP_D3D_FENCE=mirror` e remova `FABLE_DIAG_D3D_WATCH`.
+
+### Oakvale em jogo em oak10pt
+
+O watchdog encerrou normalmente o teste de 285 s com saída 3. O último relatório contou 823 apresentações e 4.235 métodos por software atendidos, sem recusas nessa categoria. Ainda há métodos NV2A sem implementação. O rasterizador por CPU levou cerca de 250 a 290 ms por quadro em várias amostras na vila, com taxa total frequentemente entre 0,5 e 1 FPS. A execução coincidiu parcialmente com `oak09pt` durante o carregamento. Essas medições incluem o diagnóstico e não isolam o custo de cada componente.
+
+As capturas estão em `work/evidencias/2026-12-15-oak10pt-N.png`. O quadro 62 mostra o salvamento automático. O arquivo `saves/UDATA/4d5300d1/12E2173E177B/AutoSave` tem 307.200 bytes. Os quadros 68 e 71 mostram a cena de abertura em 3D e a legenda PT-BR. Após `y:1800`, os quadros 78 e 81 mostram a rua e o tutorial. O primeiro `lup:5500` coincidiu com o tutorial. Após `a:1000` o HUD aparece no quadro 88. Com `lup:8000` o herói anda pela rua e chega à casa nos quadros 94 e 97. Com `rright:2800` a câmera gira no quadro 101. Não houve teste físico nessa partida.
+
+Na limpeza das execuções `oak03` a `oak10pt`, foram removidas capturas intermediárias, prévias temporárias e saídas regeneráveis do compilador. Os quadros de referência, logs, saves, caches e executáveis foram preservados.
+
+### Referência anterior
+
 Em `controle02/err.log`, as linhas 3806 e 4353 mostram A e START antes da entrada virtual. O START virtual de 1.200 ms na tela de título abriu a criação de perfil. A confirmação com A de 250 ms gravou `saves/UDATA/4d5300d1/17BC17F1B373/Profile.bin` e iniciou o carregamento. Os quadros 163 e 192 estão em `work/evidencias/2026-12-15-controle02-00163.png` e `work/evidencias/2026-12-15-controle02-00192.png`.
 
 O último grupo de arquivos solicitado inclui StartOakValeWest, StartOakvaleMemorialGarden e StartOakValeEast. Com a barra cheia, o contador permaneceu em 7.525 apresentações, GET e PUT em `0x009FE688`. A atividade USB continuou. Os ordinais 277 e 294 (entrada e saída de seção crítica) cresceram rapidamente, com retornos observados em `0x000487D0`, `0x00048849`, `0x00048913` e `0x005F3257`. A janela foi fechada antes do watchdog, com saída 0. Ainda falta identificar a condição de saída desse carregamento e confirmar Oakvale em jogo.

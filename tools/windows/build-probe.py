@@ -59,7 +59,7 @@ def traced_layout():
     return compile_object("xbox_memory_layout", code)
 
 
-def watched_service():
+def watched_service(compile_fn=compile_object):
     code = (SRC / "kernel/recomp_d3d_service.c").read_text(encoding="utf-8")
     old = "void recomp_d3d_start(const char *game_dir, const char *save_dir) { (void)game_dir; (void)save_dir; }"
     code = replace_once(code, old, """
@@ -84,7 +84,7 @@ void recomp_d3d_start(const char *game_dir, const char *save_dir)
         else fprintf(stderr, "[D3D] watch CreateThread failed %lu\\n", GetLastError());
     }
 }""")
-    return compile_object("recomp_d3d_service", code)
+    return compile_fn("recomp_d3d_service", code)
 
 
 if __name__ == "__main__":
