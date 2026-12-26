@@ -1,29 +1,64 @@
-# Fable: The Lost Chapters para Nintendo Switch
+<h1 align="center">Fable: The Lost Chapters</h1>
 
-Projeto de recompilação estática da edição de Xbox original de 2005 para homebrew no Switch 1. A meta de localização é interface e legendas em português do Brasil, com as vozes do disco utilizado.
+<p align="center">
+  Recompilação estática do Xbox original para Windows e Nintendo Switch
+</p>
 
-| Pasta | Conteúdo |
-| --- | --- |
-| [`game/`](game/README.md) | Arquivos extraídos da sua própria mídia de Xbox |
-| [`tools/`](tools/Inspect-Game.ps1) | Inspeção local do executável e dos arquivos de idioma |
-| [`references/`](references/README.md) | Snapshots fixados e trechos úteis dos projetos de referência |
-| [`docs/`](docs/pt-br.md) | Investigação da localização em PT-BR |
+<p align="center">
+  <a href="https://github.com/dgpalmeida/recomp-fable/issues/9">Plano do projeto</a> ·
+  <a href="https://github.com/dgpalmeida/recomp-fable/issues/1">Teste atual</a> ·
+  <a href="docs/pt-br.md">Tradução</a> ·
+  <a href="docs/README.md">Documentação</a>
+</p>
 
-[Estado atual e retomada em um novo chat](docs/retomada.md) · [Fluxo de recompilação e testes](docs/fluxo-recomp.md)
+<p align="center">
+  <a href="docs/capturas/oakvale.png"><img src="docs/capturas/oakvale.png" width="48%" alt="Vista da rua principal de Oakvale com o herói entre as casas"></a>
+  <a href="docs/capturas/exploracao.png"><img src="docs/capturas/exploracao.png" width="48%" alt="Herói correndo perto de uma galinha nos arredores da vila"></a>
+  <br>
+  <a href="docs/capturas/dialogo-pt-br.png"><img src="docs/capturas/dialogo-pt-br.png" width="48%" alt="Conversa com o pai na abertura, com legendas em português do Brasil"></a>
+  <a href="docs/capturas/tutorial-pt-br.png"><img src="docs/capturas/tutorial-pt-br.png" width="48%" alt="Tutorial em português sobre como conversar com os moradores de Oakvale"></a>
+</p>
 
-## Retomar o recomp
+<p align="center"><em>Oakvale na versão nativa para Windows · Capturas de desenvolvimento em 640 × 480</em></p>
 
-O alvo é **Fable: The Lost Chapters (2005) do Xbox original, edição europeia En/Fr `MS20902E` (Jogo 4)**. A cópia limpa rodou no xemu 0.8.140 até Oakvale em inglês, com movimentação, diálogos e a primeira boa ação. A gravação também mostrou listras brancas em um diálogo. Esse resultado serve de referência para comparar o recomp. [Análise das imagens e dos testes](docs/analise-da-imagem-xbox.md)
+## O que já funciona
 
-| Item | Referência |
-| --- | --- |
-| Arquivo compactado do Jogo 4 | `game/Jogo 4/Fable - The Lost Chapters (E) (En,Fr).7z` |
-| Partição de jogo já disponível | `work/xemu/jogo4/Fable-Europe.xiso.iso` |
-| Executável para o recomp | `default.xbe` · Title ID `4D5300D1` · SHA-256 `631de20a7a2a52556a9e25bafc460c6583380ce87bde65f00082edb4c8010358` |
-| Banco de texto do Xbox | `Data/lang/English/text.biz` · 28.913 entradas com correspondência no banco de PC |
+A versão experimental para **Windows x64** já chega a Oakvale. É possível andar pela vila, controlar a câmera e interagir com personagens. A interface e as legendas em português do Brasil estão em revisão. As vozes são as da mídia original.
 
-O build de Windows com XRecomp `c34529a` e MinGW chegou à criação de perfil e ao carregamento de Oakvale. A apresentação de quadros parou com a barra cheia. O próximo teste é capturar a pilha durante essa espera. A adaptação para Switch depende da validação de Oakvale no PC. [Retomada](docs/retomada.md) · [Scripts de Windows](tools/windows/)
+O objetivo é levar a edição de **Xbox de 2005** ao **Nintendo Switch 1** como homebrew. O port para o console está planejado. Ainda não há pacote de instalação, versão para Switch ou validação da campanha completa.
 
-No xemu, o banco de 8.607 textos em PT-BR exibiu legendas com acentos em Oakvale. Faltam 770 entradas para revisar, começando pela fala sobre Rosie. [Plano de localização](docs/pt-br.md)
+| Frente | Resultado atual | Próxima verificação |
+| --- | --- | --- |
+| Desempenho | 28,59 FPS em média durante 53,9 s de exploração | [Eliminar as pausas recorrentes](https://github.com/dgpalmeida/recomp-fable/issues/1) |
+| Entrada | Controle físico testado em Oakvale | [Corrigir a falha intermitente ao iniciar](https://github.com/dgpalmeida/recomp-fable/issues/3) |
+| Idiomas | Menus, falas e tutorial testados em PT-BR | [Validar PT-BR e inglês](https://github.com/dgpalmeida/recomp-fable/issues/4) |
+| Switch | Alvo definido para ARM64 com devkitA64 e libnx | [Gerar o primeiro .nro](https://github.com/dgpalmeida/recomp-fable/issues/6) |
 
-Peça autorização antes de instalar qualquer ferramenta. Descompacte arquivos na mesma pasta do arquivo compactado e mantenha imagens, arquivos do jogo e saídas geradas fora do Git. O script [`Inspect-Game.ps1`](tools/Inspect-Game.ps1) pode validar o cabeçalho e o hash quando receber uma pasta que já contenha o `default.xbe`.
+## Por que medir cada quadro?
+
+Na primeira comparação em Oakvale, a imagem congelava por mais de meio segundo logo após cada relatório gráfico. Ao adiar esses relatórios, o maior intervalo observado caiu de **731 para 235 ms**. Ainda há pausas curtas. O próximo teste isola os relatórios periódicos do kernel.
+
+| Sessão no Windows | Trecho | FPS médio | Maior intervalo | Pausas acima de 250 ms |
+| --- | ---: | ---: | ---: | ---: |
+| OAK18 · relatórios a cada 2 s | 58,6 s | 19,76 | 731 ms | 31 |
+| OAK19B · relatórios adiados | 53,9 s | 28,59 | 235 ms | 0 |
+
+As rotas foram percorridas manualmente e têm durações diferentes. Os números medem a produção de quadros nesse trecho do Windows. As imagens da galeria vêm de uma sessão anterior, em OpenGL. [Método e registros de teste](docs/retomada.md)
+
+## Para quem quer experimentar
+
+O repositório contém ferramentas, adaptações e documentação. Você precisa dos arquivos extraídos da sua própria mídia de Xbox. A edição de referência é a europeia **En/Fr MS20902E**, Title ID <code>4D5300D1</code>. O projeto não usa a edição Anniversary.
+
+Para conferir uma extração no PowerShell, execute na raiz do repositório. Ajuste o caminho para a pasta que contém <code>default.xbe</code> e <code>Data/</code>.
+
+~~~powershell
+./tools/Inspect-Game.ps1 -GameRoot 'D:\\Fable'
+~~~
+
+A inspeção informa o SHA-256 do executável e lista os arquivos de idioma. Para preparar o ambiente de desenvolvimento, consulte o [guia técnico](docs/README.md). Os scripts de teste dependem de artefatos locais que não acompanham o clone.
+
+## Acompanhar e contribuir
+
+Consulte o [plano em oito etapas](https://github.com/dgpalmeida/recomp-fable/issues/9) e as [tarefas abertas](https://github.com/dgpalmeida/recomp-fable/issues). Ao relatar uma falha, inclua a versão, o trecho do jogo, o que fez e o que aconteceu. Veja [como registrar um teste](CONTRIBUTING.md).
+
+Projeto independente, sem vínculo oficial com a Lionhead Studios ou a Microsoft. A base técnica é o [XRecomp](https://github.com/MisterAlex95/Xrecomp). Consulte as [referências e revisões estudadas](references/README.md). O jogo, seus arquivos e seus direitos pertencem aos respectivos titulares.

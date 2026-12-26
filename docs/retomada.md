@@ -1,14 +1,125 @@
 # Retomada do Recomp Fable
 
-Atualizado em 15 de dezembro de 2026. Abra o novo chat na mesma pasta do projeto para manter acesso aos dados e às ferramentas locais já preparados.
+[Meta do projeto e oito etapas](meta.md) · Etapa 1 em andamento. A referência jogável é oak19quietB. O próximo teste é oak20kernel.
 
-## Comece pelo carregamento de Oakvale no Windows
+Atualizado em 26 de dezembro de 2026. Abra o novo chat na mesma pasta do projeto para manter acesso aos dados e às ferramentas locais já preparados.
 
-No próximo chat, leia este arquivo e `INSTALACOES-LOCAIS.md`. A última execução foi `work/recomp/windows-mingw/nv2a-wait-01/controle02/`. Confira `env.txt`, `pad.txt` e `err.log` nessa pasta. O perfil Default está em `saves/UDATA/4d5300d1/17BC17F1B373/Profile.bin`. Os arquivos locais em `work/` ficam fora do Git e exigem o mesmo ambiente para reproduzir o teste.
+### Próximo teste · oak20kernel
 
-1. Repita o [teste de controle](fluxo-recomp.md#controle-usb-no-windows-em-15-de-dezembro) com o executável pronto, em uma pasta nova. Preserve `ohci/saves/Cache`, usado pelo parâmetro `-WarmCache`. Confirme que o total de `reports` cresce. O usuário pode testar o controle físico.
-2. Aguarde “Press START”. Para repetir os comandos virtuais, acrescente `start:1200` em uma linha de `pad.txt` na pasta da nova execução. Quando aparecer o perfil Default com DONE selecionado, acrescente `a:250`. Use ASCII. A confirmação cria um perfil nos saves de teste e inicia o carregamento.
-3. Deixe o watchdog encerrar o processo. Colete `[WATCHDOG]`, registradores, linhas `GS`, últimos arquivos, GET/PUT e evolução dos ordinais 277/294. Compare com o [fim do teste anterior](fluxo-recomp.md#carregamento-de-oakvale). O número de quadros varia por execução. A causa da parada ainda está em investigação.
+O launcher desliga a verificação de USB depois de quatro amostras válidas, então a leitura do log não explica o ciclo persistente. Em oak19quietB houve 166 resumos do kernel na sessão inteira, 116 com diferença de até dez chamadas em relação ao anterior. Em kernel_bridge.c o horário compartilhado só é atualizado depois da impressão, das estatísticas de espera e de fflush. Várias threads podem entrar no mesmo período. Hipótese ainda sem confirmação em jogo.
+
+tools/windows/build-quiet-kernel.py reaproveita oak-smooth e recompila apenas kernel_bridge.c sem esse bloco periódico. A versão de referência permanece separada. oak20kernel está preparada com PT-BR, 115 shaders e env.txt igual ao de oak19quietB. Fechar pela janela e comparar cerca de 54 s no mesmo percurso. Selecionar os flips de exploração pela partida real, sem incluir menus no comparativo.
+
+Para medir a recorrência, o analisador agrupa os horários de início das pausas acima de 100 ms pela posição dentro de um ciclo de dois segundos. Em oak19quietB, 16 de 19 pausas do jogo e 23 de 28 na janela começaram dentro de uma faixa de 200 ms do ciclo. A faixa é escolhida pela maior concentração. Interpretar junto com o número de pausas por minuto e os tempos de quadro. A concentração sozinha não identifica a causa e pode cair com a deriva do período.
+
+```powershell
+$b = 'work/recomp/windows-mingw'
+& ./tools/windows/Run-NativeTest.ps1 -Variant oak20kernel -Executable "$b/oak-quiet-kernel/fibers-quiet-kernel.exe" -QuietKernel -Seconds 600
+& ./work/toolchain/python/tools/python.exe tools/windows/summarize-run.py "$b/nv2a-wait-01/oak20kernel" --frames-only
+```
+
+### Idiomas e texturas
+
+Escopo solicitado de idiomas limitado a PT-BR e inglês. Preservar o banco inglês original. A tradução atual usa o caminho English em duas cópias, text.biz e text.big do cache. Tratar a seleção por perfil e manter as duas cópias coerentes.
+
+Proposta futura, ainda sem carregador de texturas. Prototipar no PC uma substituição externa por conteúdo, formato, dimensões e paleta quando houver. Manter a identificação comum às plataformas separada de tex_upload do OpenGL. Não usar endereços de memória nem depender da função de hash interna ser estável. Começar com superfícies 2D estáticas, preservar transparência e mipmaps, ignorar alvos de renderização. Carregar fora do caminho de desenho com orçamento de memória e usar o original enquanto faltar a substituição. Usar os mesmos IDs e pacotes de resolução distintos para PC e Switch. No console validar leitura do cartão, memória e formatos no hardware. Referências de implementação [PPSSPP](https://github.com/hrydgard/ppsspp-site/blob/main/docs/reference/texture-replacement.md) e [PCSX2](https://github.com/PCSX2/pcsx2/blob/master/pcsx2/GS/Renderers/HW/GSTextureReplacements.cpp).
+
+### Referência jogável no Windows · oak19quietB · 26/12/2026
+
+Doug considerou o trecho de Oakvale jogável, com percepção de 24 a 30 FPS na maior parte do tempo e algumas travadas rápidas. Usar esta sessão como referência de fluidez para os próximos testes. A avaliação cobre apenas o trecho jogado no Windows. Executável verificado contra prepared.json em 26/12, SHA-256 `e6c1b27ceb0e52aec551178151bed36a99e4a96de988d8ae0cbf5209f05e5d10`.
+
+Na primeira tentativa oak19quiet o USB completou só um relatório. Doug confirmou que controle e teclado não responderam. O launcher encerrou a tentativa. A repetição oak19quietB com o mesmo perfil chegou a 18.602 relatórios USB e fechou pela janela com saída 0. Os dois diretórios já foram usados.
+
+Única diferença em env.txt frente a oak18smooth foi RECOMP_PB_REPORT_MS. No recorte de oak19quietB dos flips 800 a 2341 (início cerca de 2,2 s após a mensagem de estabilização a 30 FPS), 53,902 s, média 28,59 FPS, p99 111,90 ms, máximo 235,04 ms, 19 intervalos acima de 100 ms e nenhum acima de 250 ms. A janela registrou 28 intervalos de retorno acima de 100 ms e nenhum acima de 250 ms. Confirmação no recorte 1200 a 2341 com 28,58 FPS. Ver frames-800.txt, frames-1200.txt e timeline.tsv no diretório da sessão. Percursos não sincronizados.
+
+Usar -Smooth -QuietReports com nome novo. Os picos longos sumiram nesse trecho, mas ainda há pausas menores próximas de múltiplos de dois segundos. O maior intervalo terminou no flip 1801 logo após o relatório GPUGL 1800. Sem causalidade demonstrada para as pausas residuais.
+
+### Resultado de oak18smooth e comparação preparada · oak19quiet
+
+Doug sentiu alguns segundos estáveis em torno de 24 FPS seguidos por uma trava repetitiva. Saída 0 com D3D11 e VSync. Entre os flips 2018 e 3176 após o carregamento, foram 58,610 s a 19,76 FPS médios. Mediana de 33,40 ms, p99 de 609,01 ms. Dos 31 intervalos acima de 250 ms, 29 vieram imediatamente após relatórios de GPU. Todos os 29 relatórios com próximo flip tiveram intervalo de 529,90 a 731,11 ms. Somam 17,443 s incluindo tempo normal de quadro. A pausa já existe na produção. Cada relatório completo incluiu 64 linhas TEXUSE. O executor chama nv2a_pb_scan_report antes de atualizar DMA GET em xbox_memory_layout.c. Ainda falta confirmar a causalidade.
+
+Em oak18smooth ficaram frames.csv, err.log, timeline.tsv (horário de observação aproximado), hitches.csv e frames-2018.txt. A variante oak19quiet foi preparada com os mesmos arquivos de origem, executável e parâmetros, alterando somente RECOMP_PB_REPORT_MS de 2000 para 2147483647. Zero seria limitado a 100 ms. Iniciar na próxima partida e fechar pela janela antes dos 600 s. Comparar trechos equivalentes após o carregamento, sem assumir o mesmo número de flip inicial.
+
+```powershell
+$b = 'work/recomp/windows-mingw'
+& ./tools/windows/Run-NativeTest.ps1 -Variant oak19quiet -Executable "$b/oak-smooth/fibers-smooth.exe" -Smooth -QuietReports -Seconds 600
+& ./work/toolchain/python/tools/python.exe tools/windows/summarize-run.py "$b/nv2a-wait-01/oak19quiet" --frames-only
+```
+
+### Histórico da preparação · oak18smooth
+
+Doug relatou travadas fortes e áudio satisfatório. Nos 102 s de exploração a espera máxima de IRQ de VBlank chegou a 286,69 ms. Esse valor não mede a duração de um quadro. Até o quadro 3000 houve 106 programas de shader recuperados e quatro compilados, sem correlação temporal demonstrada com as travadas.
+
+Variante Windows preparada, ainda sem partida real. Reutiliza os objetos O2, save de oak10pt, PT-BR v2 e 115 binários de shader de oak17o2. Mantém áudio e limitador. A janela espera um evento de publicação, mensagens ou 50 ms para redesenhar em pausa. Solicita D3D11 com VSync e mantém a alternativa GDI. A leitura assíncrona por PBO pode adicionar um quadro de latência. Referência [Khronos](https://wikis.khronos.org/opengl/Pixel_Buffer_Objects).
+
+Comando histórico da variante já utilizada, que não deve ser reutilizada.
+
+```powershell
+$b = 'work/recomp/windows-mingw'
+& ./tools/windows/Run-NativeTest.ps1 -Variant oak18smooth -Executable "$b/oak-smooth/fibers-smooth.exe" -Smooth
+```
+
+Fechar pela janela para gravar frames.csv. Verificar D3D11 no err.log. Executar tools/windows/summarize-run.py na pasta do teste com --from-flip e --to-flip definidos pela exploração observada. O CSV acompanha o flip, a cópia pela janela e o retorno da apresentação, sem medir a exibição no monitor. No modo assíncrono o flip pode entregar pixels anteriores. O teste sintético detectou a pausa inserida no quinto flip e a substituição de um quadro pendente. Comparar p95, p99 e pausas acima de 100 ms na mesma rota. Para isolar a leitura da GPU repetir com outra variante e -Smooth -SyncReadback. Para reconstruir, executar tools/windows/build-smooth.py após a build O2, preservando os objetos usados por optimized.rsp.
+
+#### Comparação com outros projetos
+
+- [Conker](https://github.com/Txukie/xboxrecomp-conker/blob/main/docs/technical/porting.md) adiou a leitura da GPU por um quadro e mediu o custo de esperas, cópias e hashes separadamente. É o caso mais próximo. O backend deles é Vulkan. Os tempos medidos lá não se transferem para WGL.
+- [Unleashed Recompiled](https://github.com/hedge-dev/UnleashedRecomp#asynchronous-shader-compilation) prepara pipelines no carregamento de recursos e no início. [Dolphin](https://github.com/dolphin-emu/dolphin/blob/master/Source/Core/VideoCommon/ShaderCache.h) prioriza as compilações sob demanda. Em oak17o2 o relatório de compilação registrou quatro programas, zero lotes ignorados e 0,0 ms de espera. Reavaliar ao mudar de área.
+- [xemu](https://github.com/xemu-project/xemu/blob/master/hw/xbox/nv2a/pgraph/vk/texture.c) rastreia regiões de memória alteradas. Em Fable os relatórios 2400 e 3000 indicaram 5320 e 4515 KB por quadro de texturas verificadas. Medir o tempo antes de substituir a verificação. Ignorar escritas da CPU pode deixar texturas desatualizadas.
+- [PCSX2](https://github.com/PCSX2/pcsx2/blob/master/pcsx2-qt/Settings/EmulationSettingsWidget.cpp) documenta o custo de latência da fila. [DXGI](https://learn.microsoft.com/pt-br/windows/uwp/gaming/reduce-latency-with-dxgi-1-3-swap-chains) oferece espera pela disponibilidade de apresentação. O evento de oak18smooth sinaliza publicação pelo produtor, não a disponibilidade do DXGI.
+
+Nos dez relatórios IRQ da exploração de oak17o2, os picos ultrapassaram 100 ms em dez para VBlank, nove para APU e três para OHCI. Os máximos de uma janela podem ocorrer em momentos diferentes. Se a janela acompanhar os flips e persistirem travadas, medir por quadro os atrasos de atendimento de interrupções, o tempo real do limitador e as esperas do executor antes de alterar áudio ou USB.
+
+### Resultado da build otimizada · oak17o2
+
+Em 26/12, o usuário jogou com o controle físico e fechou a janela normalmente (saída 0). A tela de carregamento, as falas do pai, inclusive a última com marca interna, e o tutorial apareceram em PT-BR. O tutorial mostrou os ícones de botão corretamente, mas ainda tem texto a revisar. Não foi possível verificar a fala da Rosie nem a sincronização das vozes. O hash do banco em cache continuou igual ao da revisão v2 após a partida.
+
+| Amostra em Oakvale | Tempo aproximado | Mediana de FPS | Mín. a máx. dos relatórios | Relatórios abaixo de 1 FPS | Avisos de espera IRQ |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| oak16padC · 853–1094 | 73 s | 2,41 | 0–8,43 | 8/35 | 12 |
+| oak17o2 · 1549–2958 | 74 s | 19,35 | 15,76–21,34 | 0/37 | 0 |
+| oak17o2 · 1549–3519 | 102 s | 19,84 | 15,76–21,34 | 0/51 | 0 |
+
+A última linha inclui a segunda. Início escolhido pela observação de corrida com HUD após o tutorial. São taxas agregadas em janelas de cerca de dois segundos. O ganho observado de 8,03 vezes em trechos de duração semelhante não isola compilador, otimização, cache, tradução ou percurso.
+
+No trecho de 102 s, o backend teve mediana de 9,21 ms nas médias por relatório. O limitador programou 35,07 s de espera em 1.803 chamadas, com meta de 30 FPS em 49 relatórios e 25 FPS em dois. Há 12 faltas de amostras em nove janelas de áudio, com intervalo máximo de 133,6 ms. Essas janelas podem cruzar os limites da medição. O próximo experimento proposto é comparar o agendamento de quadros mantendo a mesma build, rota, estado de cache e apresentação síncrona. Monitorar a velocidade da simulação e o áudio. Não interpretar a espera programada como ganho disponível garantido.
+
+Para reproduzir a análise sem abrir o jogo, execute na raiz.
+
+```powershell
+$runs = 'work/recomp/windows-mingw/nv2a-wait-01'
+& ./work/toolchain/python/tools/python.exe tools/windows/summarize-run.py "$runs/oak17o2" --from-flip 1549 --to-flip 2958
+& ./work/toolchain/python/tools/python.exe tools/windows/summarize-run.py "$runs/oak17o2" --from-flip 1549 --to-flip 3519
+```
+
+O lançador usa 300 s por padrão, entrada física, XMV pulado, WGL síncrono, monitor D3D, cache de shaders e a revisão PT-BR de [localização](pt-br.md). A janela de teste tem cópia do AutoSave e dos dados. Se a execução já tiver log, escolha um identificador novo para preservar o anterior.
+
+O build em `work/recomp/windows-mingw/oak-o2/` foi criado com `work/toolchain/python/tools/python.exe tools/windows/build-optimized.py --jobs 9`. São 393 módulos numerados e o despacho compilados com Clang 22.1.8 em O2, TLS emulado, sem aliasing estrito e com aritmética inteira com sinal em wrap. Reutiliza os objetos WGL e o runtime do executável de controle. Os 40.074 símbolos globais sub_XXXXXXXX conferem. SHA-256 do EXE otimizado `f3f826b3dc98f6bc90faa8673f46703cbb83010c7d222c95550c3121e2e1b7e3`.
+
+O cache inicial incluiu 111 binários de programas OpenGL e programs.list de oak16padC. Até o último relatório de shaders (quadro 3000), o backend reutilizou 106 programas e compilou quatro em paralelo, sem espera nem lotes descartados por compilação. O diretório terminou com 115 binários. Para repetir esta configuração em outra partida, usar uma variante nova com `-ReviewedOakvale` e `-Executable 'work/recomp/windows-mingw/oak-o2/fibers-wgl-o2.exe'`.
+
+### Diagnóstico de desempenho
+
+Para reproduzir a análise da exploração a partir da raiz, execute
+
+```powershell
+& .\work\toolchain\python\tools\python.exe .\tools\windows\summarize-run.py .\work\recomp\windows-mingw\nv2a-wait-01\oak14gl --after lup:4200
+```
+
+Os 13 relatórios após o comando tiveram mediana de 3,42 FPS (292,40 ms por quadro nessa taxa), com mediana de 10,39 ms no backend e zero tempo de sono registrado pelo limitador. Em 48 intervalos do kernel (26.287 ms), todas as threads do Xbox ficaram simultaneamente em espera por cerca de 28,85% do tempo, ponderado pela duração. Os intervalos podem atravessar o início do comando. As métricas podem se sobrepor e não isolam a causa. O teste seguinte, `oak15gl`, atingiu o watchdog de 45 s (saída 3) sem o comando de exploração.
+
+Em `oak16padC`, o usuário entrou em Oakvale com controle físico, sem entrada virtual, captura BMP ou USB_TRACE. Saída normal pelo fechamento da janela (0). A criação de junction foi negada e o script copiou os dados PT-BR em pasta isolada. Para analisar cerca de 73 s entre os avisos do usuário, troque `oak14gl --after lup:4200` por `oak16padC --from-flip 853 --to-flip 1094`. Foram 35 relatórios, mediana de 2,41 FPS (0 a 8,43), 34 médias de backend com mediana de 12,70 ms e 29,39% de tempo com todas as threads em espera. Houve um intervalo sem novos quadros no contador 937. As rotas e durações diferem. A lentidão persiste sem captura.
+
+Consulte a [auditoria de desempenho](auditoria-2026-12-26.md). Os objetos otimizados já foram gerados em pasta separada. A análise por thread e o detalhamento das esperas NV2A continuam pendentes. Os dados duplicados de quatro execuções foram removidos. A cópia PT-BR de referência permanece em `oak10pt/game`.
+
+## Oakvale em jogo no Windows
+
+Leia este arquivo e `INSTALACOES-LOCAIS.md`. A referência é `work/recomp/windows-mingw/nv2a-wait-01/oak10pt/`, com `env.txt`, `pad.txt`, `err.log` e saves locais. O executável `fibers-d3d.exe` na pasta acima chegou a Oakvale com legenda PT-BR, tutorial, HUD, movimento e câmera. O runtime usou fibras Win32 e o monitor D3D, sem `mirror`. A XISO validada permaneceu intacta.
+
+1. Siga o [teste de fibras Win32 e monitor D3D](fluxo-recomp.md#teste-de-fibras-win32-e-monitor-d3d). Preserve os caches de `ohci` e `controle02` e o AutoSave de `oak10pt`. Use `-PtBr` para testar a tradução em uma cópia isolada.
+2. Aguarde “Press START” ou “Aperte START”. Acrescente `start:1200` em uma linha de `pad.txt` na pasta da nova execução. Quando aparecer o perfil Default ou Padrão com DONE selecionado, acrescente `a:450`. Use ASCII. A confirmação cria um perfil nos saves de teste e inicia o carregamento.
+3. Em `oak12-resume`, o usuário comandou a partida com o controle físico desde o START. Também houve comandos virtuais. Use uma única instância e encerre qualquer teste com falha antes de repetir. Combine a origem dos comandos com o usuário. Ainda faltam a verificação auditiva de vozes e a reprodução completa dos vídeos.
+4. O [protótipo WGL](fluxo-recomp.md#protótipo-wgl-no-windows) chegou à vila em `oak14gl`. Use `fibers-wgl.exe` com `-ResumeOakvale -Gpu`. O Smart App Control permitiu duas aberturas após o bloqueio inicial. A mediana na exploração foi de 3,42 FPS. O próximo diagnóstico é medir o tempo gasto em lógica, submissão de comandos e esperas por quadro.
 
 ## Objetivo e ponto de partida
 
@@ -20,15 +131,16 @@ Portar *Fable: The Lost Chapters* de 2005, do Xbox original, para Switch 1, com 
 | XISO PT-BR aprovada para continuar os testes no xemu | `work/xemu/jogo4/Fable-Europe-ptbr-layout.xiso.iso`, com `ptbr-layout.toml` ao lado |
 | Banco PT-BR candidato | `work/xemu/jogo4/ptbr-gamevicio-overlay/Data/lang/English/text.biz` |
 | Processo de importação e imagem | `tools/Prepare-SubtitleTest.py` |
-| Executável nativo de teste | `work/recomp/fable-eu/project/build/title_4d5300d1.exe` |
+| Executável nativo com Oakvale | `work/recomp/windows-mingw/nv2a-wait-01/fibers-d3d.exe` |
 | Geração C e build de Windows | `work/recomp/codegen-fable-eu.log` e `tools/windows/build-title.py` |
 | Diagnóstico nativo que alcançou a espera gráfica | `work/recomp/windows-mingw/fable-native-video-error.log` |
 | Evidência do diálogo bilíngue no xemu | `work/evidencias/2026-12-13-xemu-oakvale-rosie.png` |
+| Evidências da cena e da movimentação no Windows | `work/evidencias/2026-12-15-oak10pt-71.png` e `work/evidencias/2026-12-15-oak10pt-94.png` |
 | Versões, caminhos e comandos locais | `INSTALACOES-LOCAIS.md`, ignorado pelo Git |
 
 ## Resultados e próximos testes
 
-1. **Windows nativo.** O build de 768 MiB usa o modo de diagnóstico `mirror` e o slot `0x862288` para passar da espera do semáforo. O runtime leu A e START físicos. A entrada virtual abriu a criação de perfil. A barra encheu após os pedidos de arquivos de Oakvale e a apresentação de quadros parou. Faltam a vila jogável, validação de áudio e controle em jogo e o teste do monitor D3D experimental. [Diagnóstico](fluxo-recomp.md#diagnóstico-do-semáforo-no-windows)
+1. **Windows nativo.** O build de 768 MiB com fibras chegou à vila. A exploração ficou em torno de 0,5 a 1 FPS em vários intervalos com o rasterizador por CPU e diagnóstico ativo. A e START físicos foram lidos em teste anterior. Em `oak10pt`, a entrada foi virtual.
 2. **PT-BR no xemu.** O banco de 8.607 entradas exibiu narração com acentos, diálogo inicial em Oakvale e comandos em português. Há 770 entradas pendentes de revisão, das quais 686 têm marcas posicionais, 69 têm texto-fonte distinto no Xbox e 15 têm marcadores diferentes. A fala da Rosie `TEXT_QST_048_TEDDYGIRL_LOST_TEDDY_10` é o primeiro caso a corrigir. A tradução existe no banco de PC, mas a entrada do Xbox tem uma marca que precisa ser remapeada. Use-a para validar posição, acentos, quebra de linha e vínculo de voz antes de aplicar a mudança em lote. A XISO remontada com nome `Fable-Europe-ptbr-gamevicio.xiso.iso` falhou com erro de leitura. A variante `-ptbr-layout` passou desse ponto e é a imagem a usar.
 3. **Switch 1.** Comece o `.nro` após o marco de Oakvale no build nativo. Use o Eden para verificar a abertura e o console para aferir áudio, controles e desempenho. [Fluxo e referências](fluxo-recomp.md)
 
