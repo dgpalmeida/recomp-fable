@@ -1,5 +1,15 @@
 # Português do Brasil
 
+## Revisão local para oak17o2 · 26/12/2026
+
+O banco v2 está em `work/ptbr/oak-v2`. Para recriar na raiz, execute `work/toolchain/python/tools/python.exe tools/Review-SubtitleBank.py`. O script exige os bancos locais de Xbox e PC, o banco validado de oak10pt e as revisões locais `marcas-ptbr.txt`, `revisao-ptbr.txt` e `gui-ptbr.txt` em `work/ptbr`. As traduções e os dados do jogo ficam fora do Git.
+
+Foram alteradas 9.454 entradas em relação ao original, com 247 revisões manuais incluídas. Das 770 pendências da comparação anterior, 631 tinham marcas no início e 55 tinham marcas internas. Nestas últimas, a barra vertical nas revisões indica onde inserir a marca na fala traduzida. Em 48 entradas a posição numérica mudou. Outras 84 entradas precisaram de revisão por diferenças de texto ou marcadores. Há falas sem tradução na própria fonte de PC, principalmente de NPCs. As pendências da comparação não equivalem a todo o texto em inglês.
+
+Foram verificados 28.913 registros, incluindo identificadores, vínculos de voz, marcas, grupos e conteúdo das entradas intactas. O teste de remontagem foi idêntico byte a byte. A cópia de `text.biz` em game/Data/lang/English descompacta para o mesmo `text.big` instalado em saves/Cache/4d5300d1/data/lang/English. A XISO anterior não foi modificada.
+
+Na próxima partida, conferir o teclado de perfil, Voltar, Selecionar, o tutorial de corrida, a fala do pai e a menina que procura Rosie. Observar acentos, quebras de linha, áudio, câmera e gestos. A validação estrutural não comprova a sincronização na tela.
+
 As edições consultadas de *The Lost Chapters* para Xbox não listam português. O catálogo da edição europeia Classics registra inglês e francês, e o da edição norte-americana Platinum Hits registra inglês e espanhol. O suporte do Steam também marca PT-BR como indisponível na edição clássica de Windows. [Redump Europa](https://redump.info/disc/29622) · [Redump EUA](https://redump.info/discs?dumper=h0lylag) · [Steam](https://help.steampowered.com/pt-br/wizard/HelpWithGameTechnicalIssue?appid=204030)
 
 A GameVicio publicou uma tradução dos menus e das legendas para Windows. A compatibilidade dos arquivos com o Xbox ainda precisa ser verificada. A página de *Fable Anniversary* no Steam lista interface e legendas oficiais em PT-BR. [GameVicio](https://www.gamevicio.com/traducoes/) · [Ficha da tradução](https://g.ggames.com.br/files/file/555-traducao-fable-the-lost-chapters-ptbr/) · [Anniversary no Steam](https://store.steampowered.com/app/288470/Fable_Anniversary/)

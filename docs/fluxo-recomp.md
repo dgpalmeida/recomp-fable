@@ -212,6 +212,32 @@ As capturas estão em `work/evidencias/2026-12-15-oak10pt-N.png`. O quadro 62 mo
 
 Na limpeza das execuções `oak03` a `oak10pt`, foram removidas capturas intermediárias, prévias temporárias e saídas regeneráveis do compilador. Os quadros de referência, logs, saves, caches e executáveis foram preservados.
 
+### Retomada do AutoSave e teste do driver
+
+`oak11-resume` iniciou com uma cópia integral dos saves de `oak10pt`. Chegou ao título, mas o USB parou em um relatório. Em `oak12-resume`, mantive a configuração de entrada de `oak10pt`, desliguei o rastreamento NV2A e parti do cache de `ohci`. Copiei a pasta UDATA de `oak10pt` e os arquivos `graphics.big`, `xbox/textures.big` e `lang/English/text.big` para o cache da nova execução. O diretório `game` aponta para a cópia PT-BR de `oak10pt`.
+
+O usuário deu START e comandou toda a partida com o controle físico, incluindo “Padrão - Continuar Jogo”, movimento e câmera. O teste também enviou comandos virtuais, o que impede isolar as duas fontes pelo log. O runtime abriu o AutoSave e voltou à cena inicial em 3D. A janela foi fechada com saída 0 e 716 apresentações. O WAV estéreo de 48 kHz gravado pelo runtime, `oakvale.wav`, tem sinal no menu, na cena e durante a exploração. A escuta das vozes e a sincronização ainda precisam ser verificadas.
+
+Os quadros 68, 73, 77 e 81 estão reunidos em `work/evidencias/oak12-resume-cena-e-controle.png`. No quadro 73, triângulos claros cobrem parte da cena. No trecho com controle, os relatórios mostraram cerca de 0,4–1,2 FPS e 260–360 ms por quadro na rasterização por CPU. A captura de quadros e o rastreamento USB estavam ativos. Esses números servem como referência de diagnóstico.
+
+O teste local `oak12-resume/probe-wgl.py` criou um contexto OpenGL 3.3 core na GeForce RTX 3060 Ti, driver 621.47. No snapshot, o backend OpenGL do executor NV2A não está vinculado ao build Windows. O apresentador D3D11 recebe apenas o quadro já rasterizado. O protótipo pode usar WGL para criar o contexto e reaproveitar o executor OpenGL, inicialmente com leitura do quadro para o apresentador existente. Compare a mesma área, os tempos de quadro e o artefato do quadro 73. [Especificação WGL](https://registry.khronos.org/OpenGL/extensions/ARB/WGL_ARB_create_context.txt)
+
+### Protótipo WGL no Windows
+
+`tools/windows/build-fibers.py --wgl` gera `fibers-wgl.exe` com o monitor D3D, o contexto Win32 de `nv2a_wgl.c` e o backend OpenGL do snapshot. O lançador força a leitura síncrona do framebuffer. Em oak14gl e oak16padC o driver compilou shaders em paralelo via KHR_parallel_shader_compile. Para testar em ambiente autorizado, use as variáveis do teste com fibras e D3D e os parâmetros `-Gpu -ResumeOakvale` com o executável WGL. A retomada copia a UDATA e o cache de texto e aponta para o diretório de dados PT-BR de `oak10pt`.
+
+Em `oak13gl`, o Windows bloqueou a inicialização do executável (Integridade de Código, evento 3077, política `VerifiedAndReputableDesktop`). A sonda independente identificou as 101 funções OpenGL solicitadas na RTX 3060 Ti. Em `oak14gl`, uma nova tentativa com o Smart App Control ativo iniciou o mesmo binário. O SHA-256 `C18C1FF77C5488653324D5584A9058BD4FE3D3B15150F743F0386C38C60E669C` corresponde ao campo `SHA256 Flat Hash` do evento. A causa da mudança de decisão é desconhecida.
+
+O script verifica instâncias ativas e encerra o processo do próprio teste em caso de erro. Com estatísticas USB e uma porta habilitadas, ele verifica após 40 segundos se as quatro amostras mais recentes ficaram em até um relatório.
+
+O teste `oak14gl` usou as variáveis de ambiente do teste de fibras Win32 e monitor D3D. Para repeti-lo com o binário pronto, substitua a chamada final por
+
+```powershell
+& .\tools\windows\Run-NativeTest.ps1 -Variant $variante -ResumeOakvale -Gpu -Seconds 265 -Executable 'work/recomp/windows-mingw/nv2a-wait-01/fibers-wgl.exe'
+```
+
+Na RTX 3060 Ti com OpenGL 3.3, a entrada virtual autorizada selecionou Continuar Jogo e AutoSave. O jogo mostrou a cena legendada e o tutorial. Os quadros `work/evidencias/oak14gl-66.png`, `oak14gl-71.png` e `oak14gl-76.png` mostram o início do controle, a corrida e a mudança de câmera. Após `lup:4200`, os 13 relatórios até o fechamento registraram de 1,91 a 5,00 FPS, mediana de 3,42 FPS. A mediana do tempo de renderização informado foi 10,39 ms por quadro. A captura de quadros e o rastreamento USB estavam ativos. O teste terminou com saída 0. A execução seguinte, `oak15gl`, confirmou a segunda inicialização com GPU.
+
 ### Referência anterior
 
 Em `controle02/err.log`, as linhas 3806 e 4353 mostram A e START antes da entrada virtual. O START virtual de 1.200 ms na tela de título abriu a criação de perfil. A confirmação com A de 250 ms gravou `saves/UDATA/4d5300d1/17BC17F1B373/Profile.bin` e iniciou o carregamento. Os quadros 163 e 192 estão em `work/evidencias/2026-12-15-controle02-00163.png` e `work/evidencias/2026-12-15-controle02-00192.png`.
