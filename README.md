@@ -25,23 +25,24 @@
 
 A versão experimental para **Windows x64** já chega a Oakvale. É possível andar pela vila, controlar a câmera e interagir com personagens. A interface e as legendas em português do Brasil estão em revisão. As vozes são as da mídia original.
 
-O objetivo é levar a edição de **Xbox de 2005** ao **Nintendo Switch 1** como homebrew. O port para o console está planejado. Ainda não há pacote de instalação, versão para Switch ou validação da campanha completa.
+O **Nintendo Switch 1** é o destino principal. O [plano de compilação e atualização](docs/switch.md) prevê um comando para gerar o `.nro` localmente e pacotes separados para textos e texturas. Ainda não há versão jogável no console nem validação da campanha completa.
 
 | Frente | Resultado atual | Próxima verificação |
 | --- | --- | --- |
-| Desempenho | 28,59 FPS em média durante 53,9 s de exploração | [Eliminar as pausas recorrentes](https://github.com/dgpalmeida/recomp-fable/issues/1) |
+| Desempenho | 29,76 FPS em 62,7 s de Oakvale em 16:9 no Windows | [Eliminar as pausas recorrentes](https://github.com/dgpalmeida/recomp-fable/issues/1) |
 | Entrada | Controle físico testado em Oakvale | [Corrigir a falha intermitente ao iniciar](https://github.com/dgpalmeida/recomp-fable/issues/3) |
 | Idiomas | Menus, falas e tutorial testados em PT-BR | [Validar PT-BR e inglês](https://github.com/dgpalmeida/recomp-fable/issues/4) |
 | Switch | Alvo definido para ARM64 com devkitA64 e libnx | [Gerar o primeiro .nro](https://github.com/dgpalmeida/recomp-fable/issues/6) |
 
 ## Por que medir cada quadro?
 
-Na primeira comparação em Oakvale, a imagem congelava por mais de meio segundo logo após cada relatório gráfico. Ao adiar esses relatórios, o maior intervalo observado caiu de **731 para 235 ms**. Ainda há pausas curtas. O próximo teste isola os relatórios periódicos do kernel.
+Na primeira comparação em Oakvale, a imagem congelava por mais de meio segundo logo após cada relatório gráfico. Ao adiar esses relatórios, o maior intervalo observado caiu de **731 para 235 ms**. Na oak27wide houve três pausas acima de 100 ms. A câmera ampla teve boa avaliação, mas os textos ficaram esticados e o ursinho continuou invisível.
 
 | Sessão no Windows | Trecho | FPS médio | Maior intervalo | Pausas acima de 250 ms |
 | --- | ---: | ---: | ---: | ---: |
 | OAK18 · relatórios a cada 2 s | 58,6 s | 19,76 | 731 ms | 31 |
 | OAK19B · relatórios adiados | 53,9 s | 28,59 | 235 ms | 0 |
+| OAK27 · câmera 16:9 | 62,7 s | 29,76 | 225,73 ms | 0 |
 
 As rotas foram percorridas manualmente e têm durações diferentes. Os números medem a produção de quadros nesse trecho do Windows. As imagens da galeria vêm de uma sessão anterior, em OpenGL. [Método e registros de teste](docs/retomada.md)
 

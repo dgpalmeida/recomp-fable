@@ -6,11 +6,13 @@
 
 | Quero… | Onde encontrar |
 | --- | --- |
+| Preparar o Switch, atualizar ou criar mods | [Verificador local e plano de compilação](switch.md) |
 | Conferir a edição de Xbox | [Preparação dos arquivos](../game/README.md) e [análise das mídias](analise-da-imagem-xbox.md) |
 | Entender o caminho do XBE até o Windows | [Geração e execução](fluxo-recomp.md) |
 | Repetir o teste atual em um ambiente preparado | [Retomada e comandos](retomada.md) |
 | Comparar o resultado com a referência | [Metas e medições em Oakvale](meta.md) |
 | Revisar a localização | [Bancos de texto, marcadores e validação](pt-br.md) |
+| Entender os shaders | [Cache no PC e preparação para Switch](shaders.md) |
 | Investigar decisões técnicas | [Auditoria](auditoria-2026-12-26.md) e [projetos de referência](../references/README.md) |
 
 ## O que existe no clone

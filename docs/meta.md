@@ -4,7 +4,9 @@ Levar a edição europeia de Xbox de *Fable: The Lost Chapters* ao Switch 1, man
 
 **[Etapa atual · 1 de 8](https://github.com/dgpalmeida/recomp-fable/issues/1)** · [Acompanhar todas as etapas no GitHub](https://github.com/dgpalmeida/recomp-fable/issues/9)
 
-Registrar tarefas e decisões nas [Issues](https://github.com/dgpalmeida/recomp-fable/issues). Atualizar esta página depois de cada validação. Registrar a versão, a medição, o resultado percebido e as pendências na [retomada](retomada.md). Avançar na ordem abaixo quando houver evidência de conclusão.
+Registrar tarefas e decisões nas [Issues](https://github.com/dgpalmeida/recomp-fable/issues). Atualizar esta página depois de cada validação. Registrar a versão, a medição, o resultado percebido e as pendências na [retomada](retomada.md).
+
+**Prioridade de engenharia** · Antecipar o [diagnóstico de compilação e memória do Switch](switch.md) da etapa 6 em paralelo à etapa 1. Manter os critérios de validação das oito etapas.
 
 | Etapa | Objetivo | Como validar | Estado |
 | --- | --- | --- | --- |
@@ -13,7 +15,7 @@ Registrar tarefas e decisões nas [Issues](https://github.com/dgpalmeida/recomp-
 | [3](https://github.com/dgpalmeida/recomp-fable/issues/3) | Corrigir a inicialização do controle | Testar controle e teclado desde o menu em aberturas consecutivas, sem reiniciar para recuperar a entrada. | Pendente |
 | [4](https://github.com/dgpalmeida/recomp-fable/issues/4) | Finalizar PT-BR e inglês | Alternar os bancos, conferir interface, acentos, ícones, falas e legendas após reiniciar e carregar um save. | Pendente |
 | [5](https://github.com/dgpalmeida/recomp-fable/issues/5) | Preparar modificações externas | Carregar uma textura de teste, desativá-la e recuperar a original sem modificar os arquivos do jogo. | Pendente |
-| [6](https://github.com/dgpalmeida/recomp-fable/issues/6) | Iniciar o port para Switch | Gerar um .nro reproduzível e verificar inicialização, leitura dos dados, vídeo, áudio e entrada. | Pendente |
+| [6](https://github.com/dgpalmeida/recomp-fable/issues/6) | Iniciar o port para Switch | Gerar um .nro reproduzível e verificar inicialização, leitura dos dados, vídeo, áudio e entrada. | Em planejamento |
 | [7](https://github.com/dgpalmeida/recomp-fable/issues/7) | Validar no Switch 1 | Testar no aparelho em modo portátil, medir memória e tempo de quadro, conferir saves e comandos e comparar com o Windows. | Pendente |
 | [8](https://github.com/dgpalmeida/recomp-fable/issues/8) | Melhorar os gráficos opcionalmente | Comparar um pacote gráfico ligado e desligado, medir o custo no PC e no console e preservar o modo original. | Pendente |
 
@@ -21,7 +23,9 @@ Registrar tarefas e decisões nas [Issues](https://github.com/dgpalmeida/recomp-
 
 O recorte automático com `--oakvale` reproduziu os flips 800 a 2341 da referência e selecionou 794 a 2400 na nova partida. Doug considerou o jogo praticamente jogável, com quedas pequenas. As rotas manuais podem variar.
 
-Na [oak25snapshot](oak26.md), a amostra de 236,406 s teve 29,91 FPS e p99 de produção de 46,35 ms. Nenhum dos 11 intervalos após múltiplos de 600 superou 50 ms. Ainda houve três pausas acima de 100 ms na produção e sete na janela. A próxima comparação é oak26depth. [Investigação de shaders](shaders.md).
+Na [oak25snapshot](oak26.md), a amostra de 236,406 s teve 29,91 FPS e p99 de produção de 46,35 ms. Nenhum dos 11 intervalos após múltiplos de 600 superou 50 ms. Ainda houve três pausas acima de 100 ms na produção e sete na janela. A oak26depth segue disponível como controle em 4:3. [Investigação de shaders](shaders.md).
+
+Na [oak27wide](switch.md), 29,76 FPS por 62,703 s, com três pausas de produção acima de 100 ms. Preservar a câmera ampla, corrigir o texto esticado e investigar o ursinho invisível.
 
 | Indicador em Oakvale | oak19quietB | oak20kernel |
 | --- | ---: | ---: |

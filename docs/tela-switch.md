@@ -1,6 +1,6 @@
 # Tela do Switch 1 e teste oak27wide · 28/12/2026
 
-Experimento de Windows para [#14](https://github.com/dgpalmeida/recomp-fable/issues/14), ligado a [#12](https://github.com/dgpalmeida/recomp-fable/issues/12). A [oak26depth](oak26.md) continua preparada em 4:3. A etapa 1 segue aberta. Nenhuma das duas variantes foi validada em partida ainda.
+Experimento de Windows para [#14](https://github.com/dgpalmeida/recomp-fable/issues/14), ligado a [#12](https://github.com/dgpalmeida/recomp-fable/issues/12). A [oak26depth](oak26.md) continua preparada em 4:3. A etapa 1 segue aberta. [Resultado da oak27wide](switch.md) em PC com boa avaliação da câmera, textos esticados e ursinho invisível.
 
 ## Área visível
 
@@ -44,7 +44,7 @@ Com a build local oak26depth e as dependências descritas em [oak26.md](oak26.md
 $py = './work/toolchain/python/tools/python.exe'
 & $py tools/windows/build-wide.py
 & $py tools/windows/test-wide.py
-./tools/windows/Run-NativeTest.ps1 -Variant oak27wide -Executable work/recomp/windows-mingw/oak-wide/fibers-wide.exe -WideBuild -ShaderCatalog oak-depth26 -Seconds 600 -PrepareOnly
+./tools/windows/Run-NativeTest.ps1 -Variant oak27wide-repeat -Executable work/recomp/windows-mingw/oak-wide/fibers-wide.exe -WideBuild -ShaderCatalog oak-depth26 -Seconds 600 -PrepareOnly
 ```
 
 Os testes test-display.c e test-switch-output.c são programas C11 independentes. O teste Windows confirmou pelo estado do D3D11 os seis retângulos da tabela em duas configurações de apresentação. Exercitou também a fórmula da câmera, repinturas, quadros omitidos e a propriedade dos buffers. Não abriu o jogo.
