@@ -17,21 +17,33 @@ Registrar tarefas e decisões nas [Issues](https://github.com/dgpalmeida/recomp-
 | [7](https://github.com/dgpalmeida/recomp-fable/issues/7) | Validar no Switch 1 | Testar no aparelho em modo portátil, medir memória e tempo de quadro, conferir saves e comandos e comparar com o Windows. | Pendente |
 | [8](https://github.com/dgpalmeida/recomp-fable/issues/8) | Melhorar os gráficos opcionalmente | Comparar um pacote gráfico ligado e desligado, medir o custo no PC e no console e preservar o modo original. | Pendente |
 
-## Próxima comparação
+## Comparação em Oakvale · 28/12/2026
 
-Usar o [procedimento da oak20kernel](retomada.md) com o controle conectado. Repetir cerca de um minuto de exploração, girar a câmera e interagir com um personagem. Fechar pela janela para gravar os tempos. Separar menu e carregamento do trecho medido. Se as durações variarem, comparar os picos por minuto.
+O recorte automático com `--oakvale` reproduziu os flips 800 a 2341 da referência e selecionou 794 a 2400 na nova partida. Doug considerou o jogo praticamente jogável, com quedas pequenas. As rotas manuais podem variar.
+
+Na [oak25snapshot](oak26.md), a amostra de 236,406 s teve 29,91 FPS e p99 de produção de 46,35 ms. Nenhum dos 11 intervalos após múltiplos de 600 superou 50 ms. Ainda houve três pausas acima de 100 ms na produção e sete na janela. A próxima comparação é oak26depth. [Investigação de shaders](shaders.md).
 
 | Indicador em Oakvale | oak19quietB | oak20kernel |
 | --- | ---: | ---: |
-| Duração | 53,90 s | A medir |
-| FPS médio | 28,59 | A medir |
-| Tempo de quadro no percentil 99 | 111,90 ms | A medir |
-| Maior intervalo entre quadros | 235,04 ms | A medir |
-| Intervalos acima de 100 ms no jogo | 19 | A medir |
-| Intervalos acima de 100 ms por minuto no jogo | 21,15 | A medir |
-| Inícios desses intervalos na faixa de 200 ms mais frequente do ciclo de 2 s | 16 de 19 | A medir |
-| Intervalos acima de 250 ms no jogo | 0 | A medir |
-| Intervalos acima de 100 ms no retorno da janela | 28 | A medir |
+| Duração | 53,90 s | 54,00 s |
+| FPS médio | 28,59 | 29,74 |
+| Tempo de quadro no percentil 99 | 111,90 ms | 47,08 ms |
+| Maior intervalo entre quadros | 235,04 ms | 168,24 ms |
+| Intervalos acima de 100 ms no jogo | 19 | 3 |
+| Intervalos acima de 100 ms por minuto no jogo | 21,15 | 3,33 |
+| Inícios desses intervalos na faixa de 200 ms mais frequente do ciclo de 2 s | 16 de 19 | 2 de 3 |
+| Intervalos acima de 250 ms no jogo | 0 | 0 |
+| Intervalos acima de 100 ms no retorno da janela | 28 | 7 |
+
+Na etapa 8, [avaliar 60 FPS opcionais no PC](https://github.com/dgpalmeida/recomp-fable/issues/10) mantendo 30 FPS como padrão. Validar a velocidade da simulação, os comandos, a física e a sincronização do áudio.
+
+### Escopo do Switch 1 em 28/12/2026
+
+Comparar [câmera 16:9 e conteúdo 4:3](tela-switch.md) na [issue de enquadramento](https://github.com/dgpalmeida/recomp-fable/issues/14). A resolução interna é independente da proporção exibida. A integração com o console e a validação de desempenho estão pendentes.
+
+O PC pode continuar com o atalho de Oakvale. No Switch, validar a abertura normal sem save prévio, logos, intro XMV com áudio, menus, novo jogo, gravação, retomada e campanha até os créditos em PT-BR e inglês. Primeiro ensaio técnico previsto no [Eden](https://git.eden-emu.dev/eden-emu/eden/) para Windows com um NRO de diagnóstico. A etapa 1 continua em andamento.
+
+Na [pesquisa de resolução dinâmica](https://github.com/dgpalmeida/recomp-fable/issues/12), comparar perfis fixos e ajuste por tempo de GPU a 30 FPS com clocks padrão. Testar no aparelho em modo portátil, na TV e durante a troca de modo. As faixas propostas ainda precisam de medições.
 
 ## Organização local
 

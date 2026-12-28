@@ -1,10 +1,52 @@
 # Retomada do Recomp Fable
 
-[Meta do projeto e oito etapas](meta.md) · Etapa 1 em andamento. A referência jogável é oak19quietB. O próximo teste é oak20kernel.
+**Comparação preparada em 28/12/2026** · [oak27wide e oak26depth](tela-switch.md) compartilham o catálogo de 127 programas. A primeira testa câmera ampla e troca de buffers. A segunda preserva 4:3. Combinar a abertura com Doug. Não recriar as sessões prontas.
 
-Atualizado em 26 de dezembro de 2026. Abra o novo chat na mesma pasta do projeto para manter acesso aos dados e às ferramentas locais já preparados.
+[Meta do projeto e oito etapas](meta.md) · Etapa 1 em andamento. Preservar as referências e todos os saves. [oak25snapshot encerrada e oak26depth preparada](oak26.md). Combinar a próxima partida com Doug antes de abrir. Não é necessário usar F8.
 
-### Próximo teste · oak20kernel
+Atualizado em 28 de dezembro de 2026. Abra o novo chat na mesma pasta do projeto para manter acesso aos dados e às ferramentas locais já preparados.
+
+### Histórico do teste de shaders · 28/12/2026
+
+O perfil `oak23catalog` está preparado com `-ShaderCatalog oak-v1` e `work/recomp/windows-mingw/oak-catalog/fibers-catalog.exe`. Combinar a partida com Doug. [Resultados fora do jogo e método](shaders.md). Manter oak21gl separado para investigar o relatório periódico. A etapa 1 continua aberta.
+
+### Resultado de oak22buffer · 28/12/2026
+
+Saída 0. Flips 677 a 5563, 163,589 s, 29,87 FPS, p99 de 43,77 ms e máximo de 170,05 ms. Três intervalos acima de 100 ms na produção e sete no retorno da janela. Os oito intervalos após múltiplos de 600 ficaram entre 85,68 e 109,15 ms, com mediana de 89,95 ms. A escrita agrupada não eliminou esse padrão. Repetir com oak21gl antes de atribuir causa.
+
+Até o quadro 5400 foram 112 programas recuperados e três compilados, sem espera ou lote omitido reportado. A pasta terminou com 118 binários. A união das chaves dos caches de oak20kernel e oak22buffer contém 123 programas distintos, dos quais 116 em comum. Essa união é uma contagem, não um cache instalado. Ver [estratégia e inventário](shaders.md) e [issue 11](https://github.com/dgpalmeida/recomp-fable/issues/11).
+
+### Histórico da preparação de oak22buffer
+
+A variante usa os objetos de oak20kernel, inclusive o relatório de 600 quadros, e acrescenta apenas buffered-stderr.o. O módulo agrupa escritas em stderr redirecionado em um buffer de 32 KiB e solicita descarga a cada 100 ms. O fechamento pela janela continua fazendo descarga explícita. Em encerramento abrupto os últimos registros podem se perder. Os marcadores de timeline.tsv são aproximados. Os horários de frames.csv são medidos diretamente no jogo.
+
+Teste local com 24 mensagens alternando dois tamanhos, redirecionamento pelo PowerShell e fflush por mensagem. Medianas de escrita com Clang de 46,21 para 0,085 ms e com GCC de 46,29 para 0,084 ms. Conteúdo idêntico em ambos. Teste concorrente com quatro threads preservou 2.002 linhas únicas e permitiu leitura durante a execução. Resultados em work/recomp/windows-mingw/io-bench. Os tempos medem somente o custo de log.
+
+Comparar com oak20kernel nos dois recortes. Conferir o USB, o áudio, a impressão dos relatórios e os intervalos após cada múltiplo de 600. Fechar pelo X para salvar a coleta.
+
+```powershell
+$b = 'work/recomp/windows-mingw'
+& ./tools/windows/Run-NativeTest.ps1 -Variant oak22buffer -Executable "$b/oak-buffered/fibers-buffered.exe" -BufferedLog -Timeline -Seconds 600
+& ./work/toolchain/python/tools/python.exe tools/windows/summarize-run.py "$b/nv2a-wait-01/oak22buffer" --oakvale
+& ./work/toolchain/python/tools/python.exe tools/windows/summarize-run.py "$b/nv2a-wait-01/oak22buffer" --oakvale-full
+```
+
+### Resultado de oak20kernel e próximo teste · 28/12/2026
+
+Saída normal com controle, D3D11 e VSync. Doug relatou algumas quedas pequenas e avaliou o restante como excelente. Ver [comparação de 54 s](meta.md). No trecho estendido dos flips 794 a 5932 houve 29,81 FPS médios em 172,344 s, p99 de 46,81 ms e oito intervalos acima de 100 ms na produção. A janela teve 16 retornos acima de 100 ms. O padrão anterior de pausas a cada dois segundos diminuiu. Preservar frames.csv, timeline.tsv, summary-oakvale.txt, summary-extended.txt e comparison.txt.
+
+Os oito intervalos imediatamente após os flips 1200, 1800, 2400, 3000, 3600, 4200, 4800 e 5400 duraram entre 89,02 e 102,97 ms. A cada 600 quadros o renderizador imprime estatísticas. A variante oak21gl restringe a impressão detalhada ao modo verbose, preservando os contadores, o aquecimento dos shaders e os avisos de erro. O efeito ainda precisa ser medido.
+
+```powershell
+$b = 'work/recomp/windows-mingw'
+& ./tools/windows/Run-NativeTest.ps1 -Variant oak21gl -Executable "$b/oak-quiet-gl/fibers-quiet-gl.exe" -QuietGL -Timeline -Seconds 600
+& ./work/toolchain/python/tools/python.exe tools/windows/summarize-run.py "$b/nv2a-wait-01/oak21gl" --oakvale
+& ./work/toolchain/python/tools/python.exe tools/windows/summarize-run.py "$b/nv2a-wait-01/oak21gl" --oakvale-full
+```
+
+O segundo recorte vai até o fim do registro. Comparar o intervalo entre cada múltiplo de 600 e o quadro seguinte, mesmo sem impressão de estatísticas. Em oak20kernel, a mediana desses oito intervalos foi 96,51 ms e a dos demais foi 33,31 ms. Quatro das oito pausas acima de 100 ms ocorreram fora desses pontos. Analisar as duas contagens separadamente. Se o teste incluir retorno ao menu ou outra área, limitar manualmente o trecho.
+
+### Histórico da preparação · oak20kernel
 
 O launcher desliga a verificação de USB depois de quatro amostras válidas, então a leitura do log não explica o ciclo persistente. Em oak19quietB houve 166 resumos do kernel na sessão inteira, 116 com diferença de até dez chamadas em relação ao anterior. Em kernel_bridge.c o horário compartilhado só é atualizado depois da impressão, das estatísticas de espera e de fflush. Várias threads podem entrar no mesmo período. Hipótese ainda sem confirmação em jogo.
 
@@ -14,9 +56,11 @@ Para medir a recorrência, o analisador agrupa os horários de início das pausa
 
 ```powershell
 $b = 'work/recomp/windows-mingw'
-& ./tools/windows/Run-NativeTest.ps1 -Variant oak20kernel -Executable "$b/oak-quiet-kernel/fibers-quiet-kernel.exe" -QuietKernel -Seconds 600
-& ./work/toolchain/python/tools/python.exe tools/windows/summarize-run.py "$b/nv2a-wait-01/oak20kernel" --frames-only
+& ./tools/windows/Run-NativeTest.ps1 -Variant oak20kernel -Executable "$b/oak-quiet-kernel/fibers-quiet-kernel.exe" -QuietKernel -Timeline -Seconds 600
+& ./work/toolchain/python/tools/python.exe tools/windows/summarize-run.py "$b/nv2a-wait-01/oak20kernel" --oakvale
 ```
+
+O launcher com `-Timeline` lê só os novos registros a cada 250 ms. O analisador com `--oakvale` espera uma referência a Oakvale.wma seguida da confirmação de ritmo fixo a 30 FPS. Começa 2,2 s após essa confirmação e usa até 54 s. A hora é a da leitura do log. Conferir se o trecho corresponde à exploração, sem menus. Se faltar marcador ou a rota for diferente, usar `--frames-only --from-flip N --to-flip M` com os limites observados.
 
 ### Idiomas e texturas
 

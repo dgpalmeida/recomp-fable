@@ -16,6 +16,7 @@ param(
     [switch]$BufferedLog,
     [switch]$PreviewProbe,
     [switch]$DepthBuild,
+    [switch]$WideBuild,
     [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$ShaderCatalog,
     [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$ShaderSeed,
     [switch]$Timeline,
@@ -31,6 +32,8 @@ if ($active) {
     throw "Já existe um teste de Fable ativo (PID $($active.Id)). Encerre a janela antes de repetir."
 }
 $catalogData = $null
+if ($WideBuild -and $DepthBuild) { throw 'Select -WideBuild or -DepthBuild.' }
+if ($WideBuild) { $DepthBuild = $true }
 if ($DepthBuild -and $PreviewProbe) { throw 'Select one build.' }
 if (($PreviewProbe -or $DepthBuild) -and !$ShaderCatalog) { throw 'Select a shader catalog.' }
 if ($ShaderCatalog) {
@@ -58,6 +61,7 @@ $profile = if ($BufferedLog) { 'oak-buffered' } elseif ($QuietGL) { 'oak-quiet-g
 if ($ShaderCatalog) { $profile = 'oak-catalog'; $shaderRun = "catalog/$ShaderCatalog" }
 if ($PreviewProbe) { $profile = 'oak-snapshot' }
 if ($DepthBuild) { $profile = 'oak-depth' }
+if ($WideBuild) { $profile = 'oak-wide' }
 $mode = if ($Smooth -and !$SyncReadback) { 'async' } else { 'sync' }
 if ($PrepareOnly -and !$ReviewedOakvale) { throw 'Use -PrepareOnly with -ReviewedOakvale.' }
 if ($ReviewedOakvale) {
