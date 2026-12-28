@@ -15,6 +15,7 @@ param(
     [switch]$QuietGL,
     [switch]$BufferedLog,
     [switch]$PreviewProbe,
+    [switch]$DepthBuild,
     [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$ShaderCatalog,
     [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$ShaderSeed,
     [switch]$Timeline,
@@ -30,13 +31,15 @@ if ($active) {
     throw "Já existe um teste de Fable ativo (PID $($active.Id)). Encerre a janela antes de repetir."
 }
 $catalogData = $null
-if ($PreviewProbe -and !$ShaderCatalog) { throw 'Use -PreviewProbe with -ShaderCatalog.' }
+if ($DepthBuild -and $PreviewProbe) { throw 'Select one build.' }
+if (($PreviewProbe -or $DepthBuild) -and !$ShaderCatalog) { throw 'Select a shader catalog.' }
 if ($ShaderCatalog) {
     if ($ShaderSeed) { throw 'Choose one shader source.' }
     $BufferedLog = $true
     $Timeline = $true
     $catalogRoot = Join-Path $root "work/recomp/windows-mingw/shader-catalog/$ShaderCatalog"
     $catalogData = Get-Content -Raw -LiteralPath (Join-Path $catalogRoot 'catalog.json') | ConvertFrom-Json
+    if ([bool]$DepthBuild -ne ($catalogData.generator -eq 'depth-v1')) { throw 'Shader generator mismatch.' }
     if ($catalogData.area -ne 'oakvale' -or $catalogData.title -ne '4D5300D1') { throw 'Wrong area or title.' }
 }
 if ($QuietGL -and $BufferedLog) { throw 'Select one build: -QuietGL or -BufferedLog.' }
@@ -54,6 +57,7 @@ $shaderRun = if ($ShaderSeed) { $ShaderSeed } else { $defaultSeed }
 $profile = if ($BufferedLog) { 'oak-buffered' } elseif ($QuietGL) { 'oak-quiet-gl' } elseif ($QuietKernel) { 'oak-quiet-kernel' } elseif ($Smooth) { 'oak-smooth' } else { 'oak-o2' }
 if ($ShaderCatalog) { $profile = 'oak-catalog'; $shaderRun = "catalog/$ShaderCatalog" }
 if ($PreviewProbe) { $profile = 'oak-snapshot' }
+if ($DepthBuild) { $profile = 'oak-depth' }
 $mode = if ($Smooth -and !$SyncReadback) { 'async' } else { 'sync' }
 if ($PrepareOnly -and !$ReviewedOakvale) { throw 'Use -PrepareOnly with -ReviewedOakvale.' }
 if ($ReviewedOakvale) {

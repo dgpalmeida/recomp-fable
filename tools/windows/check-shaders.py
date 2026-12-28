@@ -4,9 +4,19 @@ from pathlib import Path
 import runpy
 import sys
 import time
+import hashlib
+import json
+import tempfile
 
 cat = runpy.run_path(str(Path(__file__).with_name('shader-catalog.py')))
 folder = cat['STORE'] / cat['name'](sys.argv[1]) / 'shadercache' / cat['TITLE']
+destination = None
+if len(sys.argv) != 2:
+    if len(sys.argv) != 4 or sys.argv[2] != '--depth-output':
+        raise ValueError('Expected catalog [--depth-output NEW_NAME]')
+    destination = cat['STORE'] / cat['name'](sys.argv[3])
+    if destination.exists():
+        raise FileExistsError(destination)
 gl, user, gdi = map(c.WinDLL, ('opengl32', 'user32', 'gdi32'))
 ptr, integer, string = c.c_void_p, c.c_int, c.c_char_p
 
@@ -22,6 +32,40 @@ def proc(name, result, *types):
     if address in (None, 1, 2, 3, ptr(-1).value):
         raise RuntimeError(name)
     return c.WINFUNCTYPE(result, *types)(address)
+
+
+def save_depth(items, profile, binaries):
+    manifest = json.loads((folder.parent.parent / 'catalog.json').read_text())
+    convert = runpy.run_path(str(Path(__file__).with_name('depth-shader.py')))['convert']
+    with tempfile.TemporaryDirectory(dir=cat['STORE']) as tmp:
+        root = Path(tmp) / 'pack'
+        target = root / 'shadercache' / cat['TITLE']
+        target.mkdir(parents=True)
+        vertices, order, expected = {}, [], []
+        with (target / 'programs.list').open('wb') as f:
+            f.write(cat['LIST'])
+            for index, (old, (vid, vs, fs)) in zip(manifest['programs'], items, strict=True):
+                if index['key'] != f'{old:016X}' or not vid:
+                    raise ValueError('Unexpected source catalog')
+                vs = convert(vs.decode('ascii')).encode('ascii')
+                vertex = cat['source_key'](vs)
+                if vertex not in vertices:
+                    vertices[vertex] = vs
+                    f.write(cat['RECORD'].pack(b'V', vertex, len(vs)) + vs)
+                f.write(cat['RECORD'].pack(b'P', vertex, len(fs)) + fs)
+                key = cat['source_key'](cat['GLSL'] + vs + fs)
+                expected.append((key, (vertex, vs, fs)))
+                fmt, data = binaries[old]
+                header = cat['BINARY'].pack(b'NV2AGLPB', 1, fmt, len(data), 0, key, *profile)
+                (target / f'{key:016X}.bin').write_bytes(header + data)
+                index.update(key=f'{key:016X}', binary=True)
+                order.append(f"{key:016X} {int(index['group']=='startup')}\n")
+        if list(cat['records'](target, cat['fixed_vertex']())) != expected:
+            raise ValueError('Depth cache round trip failed')
+        manifest.update(generator='depth-v1', list_sha256=hashlib.sha256((target/'programs.list').read_bytes()).hexdigest())
+        (root/'catalog.json').write_text(json.dumps(manifest, indent=2), encoding='ascii')
+        (root/'shader-order.txt').write_text(''.join(order), encoding='ascii')
+        root.rename(destination)
 
 
 def check():
@@ -40,7 +84,12 @@ def check():
     items = list(cat['records'](folder, cat['fixed_vertex']()))
     if not items:
         raise RuntimeError('Empty catalog')
-    for mode in ('binary', 'source'):
+    if destination:
+        parameter = proc('glProgramParameteri', None, integer, integer, integer)
+        extract = proc('glGetProgramBinary', None, integer, integer, ptr, ptr, ptr)
+        convert = runpy.run_path(str(Path(__file__).with_name('depth-shader.py')))['convert']
+        binaries = {}
+    for mode in (('source',) if destination else ('binary', 'source')):
         times = []
         for key, (_, vs, fs) in items:
             if mode == 'binary':
@@ -51,6 +100,9 @@ def check():
             start = time.perf_counter_ns()
             p = create()
             try:
+                if destination:
+                    parameter(p, 0x8257, 1)
+                    vs = convert(vs.decode('ascii')).encode('ascii')
                 if mode == 'binary':
                     restore(p, hit[2], data, len(data))
                 else:
@@ -66,9 +118,23 @@ def check():
                 if not ok.value:
                     raise RuntimeError(f'{mode} failed {key:016X}')
                 times.append((time.perf_counter_ns() - start) / 1e6)
+                if destination:
+                    size, got, fmt = integer(), integer(), integer()
+                    status(p, 0x8741, c.byref(size))
+                    if not 0 < size.value <= 64 << 20:
+                        raise ValueError('Invalid binary size')
+                    data = c.create_string_buffer(size.value)
+                    extract(p, size, c.byref(got), c.byref(fmt), data)
+                    if not 0 < got.value <= size.value:
+                        raise ValueError('Invalid binary')
+                    binaries[key] = (fmt.value, data.raw[:got.value])
             finally:
                 delete(p)
         print(f'{mode}: {len(times)}/{len(items)} linked, {sum(times):.2f} ms, max {max(times, default=0):.2f} ms')
+
+
+    if destination:
+        save_depth(items, profile, binaries)
 
 
 win = ptr(call(user.CreateWindowExW, ptr, integer(), c.c_wchar_p('STATIC'), ptr(),

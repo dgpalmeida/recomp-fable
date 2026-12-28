@@ -80,6 +80,13 @@ def frame_times(path, start=None, end=None, log=""):
     print(f"Flips {rows[0][0]}..{rows[-1][0]} elapsed={elapsed:.3f}s "
           f"mean FPS={(len(rows)-1)/elapsed:.2f}")
     gl_boundaries(times)
+    for a, b, label in ((1, 2, "Flip to pickup"), (2, 3, "Pickup to return"),
+                        (1, 3, "Flip to return")):
+        values = sorted((r[b] - r[a]) / 1000 for r in rows if r[a] and r[b] and r[b] >= r[a])
+        if values:
+            stats = " ".join(f"p{q}={values[math.ceil(q * len(values) / 100)-1]:.2f}"
+                             for q in (50, 95, 99))
+            print(f"{label} ms {stats} valid={len(values)}/{len(rows)}")
     reports = set(map(int, re.findall(r"\[GPU\] [\d.]+ fps \((\d+) flips\)", log)))
     delays = [(times[i+1]-times[i])/1000 for i in reports if i in times and i+1 in times]
     if delays:
