@@ -7,13 +7,13 @@ import subprocess
 import argparse
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--preview', action='store_true', help='Quiet GL reports and enable F8 comparison')
+parser.add_argument('--preview', action='store_true', help='Quiet GL reports and enable deferred F8 snapshots')
 preview = parser.parse_args().preview
 
 cfg = runpy.run_path(str(Path(__file__).with_name("build-fibers.py")))
 runs = cfg["HERE"]
 base = runs.parent / "oak-buffered"
-out = runs.parent / ("oak-preview" if preview else "oak-catalog")
+out = runs.parent / ("oak-snapshot" if preview else "oak-catalog")
 out.mkdir(exist_ok=True)
 
 
@@ -62,24 +62,26 @@ if preview:
     code = patch(code, anchor, anchor + '\n        if (s_verbose) {')
     reset = '        memset(&s_st, 0, sizeof s_st);'
     code = patch(code, reset, '        }\n' + reset)
-    sig = 'static void sig_flip(void)\n{'
-    probe = Path(__file__).with_name('preview-probe.inc').read_text(encoding='utf8')
-    code = patch(code, sig, probe + '\n' + sig)
-    code = patch(code, '    sig_flip();', '    sig_flip();\n    preview_step();')
-    code = patch(code, 'if (s_sigdump && (f = fopen(s_sigdump, "rb")) != NULL) {\n        fclose(f);\n        if (!s_sigkeep)',
-                 'if (preview_trace || (s_sigdump && (f = fopen(s_sigdump, "rb")) != NULL)) {\n        if (!preview_trace) fclose(f);\n        if (!preview_trace && !s_sigkeep)')
     window = (runs.parent / 'oak-smooth/fb_smooth.c').read_text(encoding='utf8')
-    helper = Path(__file__).with_name('preview-window.inc').read_text(encoding='utf8')
-    window = patch(window, 'static void save_times(void) {', helper + '\nstatic void save_times(void) {')
+    helper = Path(__file__).with_name('snapshot.inc').read_text(encoding='utf8')
+    start = window.index('int xbox_FramebufferDumpBmp(const char *path)\n{')
+    end = window.index('\n}', start) + 2
+    writer = window[start:end].replace('xbox_FramebufferDumpBmp(const char *path)',
+                                       'snapshot_write(const char *path, const uint32_t *pixels)')
+    writer = patch(writer, 'if (!s_rgb || !s_fb_va)', 'if (!pixels)')
+    writer = patch(writer, ' = s_rgb + ', ' = pixels + ')
+    writer = patch(writer, 'line = (uint8_t *)calloc(1, row);',
+                   'line = (uint8_t *)calloc(1, row);\n    if (!line) { fclose(f); return -1; }')
+    writer = patch(writer, 'fwrite(line, 1, row, f);',
+                   'if (fwrite(line, 1, row, f) != row) { free(line); fclose(f); return -1; }')
+    writer = writer[:writer.index('    free(line);\n    fclose(f);')] + '    free(line);\n    return fclose(f);\n}'
+    window = patch(window, 'static void save_times(void) {',
+                   'static ' + writer + '\n' + helper + '\nstatic void save_times(void) {')
     key = '    if (m == WM_KEYDOWN && w == VK_F12) {'
-    window = patch(window, key, '''    if (m == WM_KEYDOWN && w == VK_F8) {
-        if (!(l & (1 << 30))) InterlockedExchange(&probe_request, 1);
-        return 0;
-    }
-''' + key)
-    window = patch(window, 'if (shown != copied_flip) stamp(copied_flip, 1);',
-                   'if (shown != copied_flip) { stamp(copied_flip, 1); preview_capture(); }')
-    window_obj = compile_obj('fb_preview', window)
+    window = patch(window, key, '    if (m == WM_KEYDOWN && w == VK_F8) {\n'
+                   '        if (!(l & (1 << 30))) snapshot_take();\n        return 0;\n    }\n' + key)
+    window = patch(window, '            save_times();', '            save_times();\n            snapshot_flush();')
+    window_obj = compile_obj('fb_snapshot', window)
 obj = compile_obj("nv2a_gl", code)
 lines = (base / "buffered.rsp").read_text(encoding="utf8").splitlines()
 original = f'"{runs.as_posix()}/nv2a_gl.o"'
@@ -91,7 +93,7 @@ if preview:
     if lines.count(old) != 1:
         raise RuntimeError("Unexpected framebuffer input")
     lines[lines.index(old)] = f'"{window_obj.as_posix()}"'
-exe = out / ("fibers-preview.exe" if preview else "fibers-catalog.exe")
+exe = out / ("fibers-snapshot.exe" if preview else "fibers-catalog.exe")
 tmp = exe.with_suffix(".tmp.exe")
 lines[1] = f'"{tmp.as_posix()}"'
 lines[-1] = f'"-Wl,-Map,{out.as_posix()}/title.map"'

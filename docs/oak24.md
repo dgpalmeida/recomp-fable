@@ -1,5 +1,21 @@
 # Oakvale no Windows · investigação de 28/12/2026
 
+## Atualização após o teste · usar oak25snapshot
+
+O diagnóstico de oak24preview descrito abaixo foi retirado. Duas sequências de F8 consecutivas produziram sete pausas medidas de 2,7 a 3,2 segundos junto à coleta detalhada de assinaturas. A janela foi fechada durante a segunda sequência (saída 0). Nas quatro capturas da primeira sequência faltou o Ursinho. A segunda sequência saiu da cena do item. Chocolates ainda sem comparação controlada.
+
+Antes de F8, nos quadros 7200–13039 em Oakvale (195,149 s), média de 29,92 FPS, p99 de produção de 41,67 ms, três intervalos acima de 100 ms e máximo de 322,62 ms. Os dez intervalos após múltiplos de 600 ficaram entre 30,65 e 45,49 ms. Manter o relatório extenso desligado e investigar as pausas restantes separadamente.
+
+Em oak25snapshot, F8 é opcional e só copia a imagem da janela para a memória. Limite de quatro imagens de 640×480 por sessão, intervalo mínimo de 1,5 s. Os arquivos são gravados no fechamento normal da janela. Não há mudança de estado gráfico nem geração de assinaturas pela tecla. Teste isolado do código gerado com 408 pedidos, quatro arquivos, pixels conferidos. Validação em partida pendente.
+
+O comando atual de preparação é o seguinte. Não repetir em uma sessão já preparada.
+
+```powershell
+./tools/windows/Run-NativeTest.ps1 -Variant oak25snapshot -Executable work/recomp/windows-mingw/oak-snapshot/fibers-snapshot.exe -PreviewProbe -ShaderCatalog oak-v1 -Seconds 600 -PrepareOnly
+```
+
+## Histórico de oak24preview · não repetir o teste de F8
+
 Referências [#1](https://github.com/dgpalmeida/recomp-fable/issues/1), [#11](https://github.com/dgpalmeida/recomp-fable/issues/11) e [#13](https://github.com/dgpalmeida/recomp-fable/issues/13). A etapa 1 segue aberta.
 
 ## Evidências e hipótese de desempenho

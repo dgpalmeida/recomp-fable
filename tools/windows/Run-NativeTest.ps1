@@ -53,7 +53,7 @@ $defaultSeed = if ($Smooth) { 'oak17o2' } else { 'oak16padC' }
 $shaderRun = if ($ShaderSeed) { $ShaderSeed } else { $defaultSeed }
 $profile = if ($BufferedLog) { 'oak-buffered' } elseif ($QuietGL) { 'oak-quiet-gl' } elseif ($QuietKernel) { 'oak-quiet-kernel' } elseif ($Smooth) { 'oak-smooth' } else { 'oak-o2' }
 if ($ShaderCatalog) { $profile = 'oak-catalog'; $shaderRun = "catalog/$ShaderCatalog" }
-if ($PreviewProbe) { $profile = 'oak-preview' }
+if ($PreviewProbe) { $profile = 'oak-snapshot' }
 $mode = if ($Smooth -and !$SyncReadback) { 'async' } else { 'sync' }
 if ($PrepareOnly -and !$ReviewedOakvale) { throw 'Use -PrepareOnly with -ReviewedOakvale.' }
 if ($ReviewedOakvale) {
