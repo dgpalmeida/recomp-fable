@@ -8,6 +8,31 @@ from pathlib import Path
 from statistics import median
 
 
+def oakvale_segment(run):
+    """Estimate a matched sample from the observed log clock, not game state."""
+    seen_area = False
+    lock_us = None
+    with (run / "timeline.tsv").open(encoding="utf-8-sig", newline="") as f:
+        for event in csv.DictReader(f, delimiter="\t"):
+            line = event.get("log") or ""
+            if "oakvale.wma" in line.lower():
+                seen_area = True
+            if seen_area and "pacing: 30 fps" in line and "locked to it" in line:
+                lock_us = int(event["observed_qpc_us"])
+                break
+    if lock_us is None:
+        raise ValueError("No Oakvale audio followed by 30 FPS lock. Select flips manually.")
+    # The reference began 2.2 s after the observed lock and lasted 53.902 s.
+    with (run / "frames.csv").open(encoding="ascii", newline="") as f:
+        frames = [(int(r["flip"]), int(r["flip_us"])) for r in csv.DictReader(f)]
+    eligible = [(i, t) for i, t in frames if t >= lock_us + 2_200_000]
+    if len(eligible) < 2:
+        raise ValueError("No usable frame interval after the Oakvale lock")
+    start, first_us = eligible[0]
+    end = max(i for i, t in eligible if t <= first_us + 54_000_000)
+    return start, end
+
+
 def two_second_cluster(starts):
     """Largest count of stall starts in a 200 ms band modulo two seconds."""
     phases = sorted(t % 2_000_000 for t in starts)
@@ -18,6 +43,23 @@ def two_second_cluster(starts):
             right += 1
         best = max(best, right - left)
     return best
+
+
+def gl_boundaries(times):
+    """Measure N -> N+1 at 600-flip boundaries, even with reporting off."""
+    edges = [(i, (times[i+1]-t)/1000) for i, t in times.items()
+             if i > 0 and i % 600 == 0 and i+1 in times]
+    if not edges:
+        return
+    others = [(times[i+1]-t)/1000 for i, t in times.items()
+              if i % 600 and i+1 in times]
+    values = [v for _, v in edges]
+    print(f"GL boundaries n={len(edges)} median={median(values):.2f} ms "
+          f"max={max(values):.2f} ms >50ms={sum(v > 50 for v in values)}")
+    if others:
+        print(f"Other flips median={median(others):.2f} ms "
+              f">100ms={sum(v > 100 for v in others)}/{len(others)}")
+    print("  ms after flip " + " ".join(f"{i}={v:.2f}" for i, v in edges))
 
 
 def frame_times(path, start=None, end=None, log=""):
@@ -37,6 +79,7 @@ def frame_times(path, start=None, end=None, log=""):
         raise ValueError("Invalid elapsed time")
     print(f"Flips {rows[0][0]}..{rows[-1][0]} elapsed={elapsed:.3f}s "
           f"mean FPS={(len(rows)-1)/elapsed:.2f}")
+    gl_boundaries(times)
     reports = set(map(int, re.findall(r"\[GPU\] [\d.]+ fps \((\d+) flips\)", log)))
     delays = [(times[i+1]-times[i])/1000 for i in reports if i in times and i+1 in times]
     if delays:
@@ -142,10 +185,22 @@ if __name__ == "__main__":
     segment = parser.add_mutually_exclusive_group()
     segment.add_argument("--after", help="Unique live pad event, e.g. lup:4200")
     segment.add_argument("--from-flip", type=int, help="First GPU counter to include for physical pad runs")
+    segment.add_argument("--oakvale", action="store_true",
+                         help="Estimate up to 54 s after Oakvale audio and 30 FPS lock using timeline.tsv")
+    segment.add_argument("--oakvale-full", action="store_true",
+                         help="From the same estimated Oakvale start through the last recorded flip")
     parser.add_argument("--to-flip", type=int, help="Last GPU counter to include (inclusive)")
     parser.add_argument("--frames-only", action="store_true", help="Use frame clock without periodic GPU reports")
     args = parser.parse_args()
     try:
+        if args.oakvale or args.oakvale_full:
+            if args.to_flip is not None:
+                raise ValueError("Use --from-flip with --to-flip instead of automatic selection")
+            args.from_flip, args.to_flip = oakvale_segment(args.run)
+            if args.oakvale_full:
+                args.to_flip = None
+            args.frames_only = True
+            print("Estimated sample from observed log times. Verify gameplay and exclude menus.")
         log = (args.run / "err.log").read_text(encoding="utf-8", errors="replace")
         if args.frames_only and args.after:
             raise ValueError("Use --from-flip with --frames-only")

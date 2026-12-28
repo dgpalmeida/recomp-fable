@@ -12,6 +12,12 @@ param(
     [switch]$SyncReadback,
     [switch]$QuietReports,
     [switch]$QuietKernel,
+    [switch]$QuietGL,
+    [switch]$BufferedLog,
+    [switch]$PreviewProbe,
+    [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$ShaderCatalog,
+    [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$ShaderSeed,
+    [switch]$Timeline,
     [switch]$PrepareOnly
 )
 $ErrorActionPreference = 'Stop'
@@ -23,13 +29,31 @@ $active = Get-Process -Name 'fibers*','title_4d5300d1','probe' -ErrorAction Sile
 if ($active) {
     throw "Já existe um teste de Fable ativo (PID $($active.Id)). Encerre a janela antes de repetir."
 }
+$catalogData = $null
+if ($PreviewProbe -and !$ShaderCatalog) { throw 'Use -PreviewProbe with -ShaderCatalog.' }
+if ($ShaderCatalog) {
+    if ($ShaderSeed) { throw 'Choose one shader source.' }
+    $BufferedLog = $true
+    $Timeline = $true
+    $catalogRoot = Join-Path $root "work/recomp/windows-mingw/shader-catalog/$ShaderCatalog"
+    $catalogData = Get-Content -Raw -LiteralPath (Join-Path $catalogRoot 'catalog.json') | ConvertFrom-Json
+    if ($catalogData.area -ne 'oakvale' -or $catalogData.title -ne '4D5300D1') { throw 'Wrong area or title.' }
+}
+if ($QuietGL -and $BufferedLog) { throw 'Select one build: -QuietGL or -BufferedLog.' }
+if ($QuietGL -or $BufferedLog) { $QuietKernel = $true }
+if ($BufferedLog) { $env:FABLE_UNBUFFERED_LOG = $null }
 if ($QuietKernel) { $Smooth = $true; $QuietReports = $true }
 if ($QuietReports -and !$Smooth) { throw 'Use -QuietReports with -Smooth.' }
 # The runtime clamps 0 to 100 ms. Defer periodic reports beyond the test instead.
 $reportMs = if ($QuietReports) { '2147483647' } else { '2000' }
 if ($SyncReadback -and !$Smooth) { throw 'Use -SyncReadback with -Smooth.' }
 if ($Smooth) { $ReviewedOakvale = $true }
-$profile = if ($QuietKernel) { 'oak-quiet-kernel' } elseif ($Smooth) { 'oak-smooth' } else { 'oak-o2' }
+if ($ShaderSeed -and !$ReviewedOakvale) { throw 'Use -ShaderSeed with a reviewed Oakvale profile.' }
+$defaultSeed = if ($Smooth) { 'oak17o2' } else { 'oak16padC' }
+$shaderRun = if ($ShaderSeed) { $ShaderSeed } else { $defaultSeed }
+$profile = if ($BufferedLog) { 'oak-buffered' } elseif ($QuietGL) { 'oak-quiet-gl' } elseif ($QuietKernel) { 'oak-quiet-kernel' } elseif ($Smooth) { 'oak-smooth' } else { 'oak-o2' }
+if ($ShaderCatalog) { $profile = 'oak-catalog'; $shaderRun = "catalog/$ShaderCatalog" }
+if ($PreviewProbe) { $profile = 'oak-preview' }
 $mode = if ($Smooth -and !$SyncReadback) { 'async' } else { 'sync' }
 if ($PrepareOnly -and !$ReviewedOakvale) { throw 'Use -PrepareOnly with -ReviewedOakvale.' }
 if ($ReviewedOakvale) {
@@ -43,6 +67,10 @@ if ($ReviewedOakvale) {
     $marker = Join-Path $dir 'prepared.json'
     if (!$PrepareOnly -and (Test-Path -LiteralPath $dir)) {
         $prepared = Get-Content -Raw -LiteralPath $marker | ConvertFrom-Json
+        $recordedSeed = if ($prepared.shaderSeed) { $prepared.shaderSeed } else { $defaultSeed }
+        if ($ShaderSeed -and $ShaderSeed -ne $recordedSeed) { throw 'Prepared shader seed differs.' }
+        if ($ShaderCatalog -and $recordedSeed -ne $shaderRun) { throw 'Prepared catalog differs.' }
+        $shaderRun = $recordedSeed
         if ($Smooth -and ($prepared.reportMs -or $QuietReports) -and $prepared.reportMs -ne $reportMs) { throw 'Prepared reporting interval differs.' }
         if ($Smooth -and $prepared.mode -ne $mode) { throw "Prepared readback mode differs." }
         if ($prepared.exe -ne $buildInfo.exe -or (Test-Path -LiteralPath (Join-Path $dir 'err.log'))) {
@@ -51,6 +79,17 @@ if ($ReviewedOakvale) {
     }
 }
 if (!$ReviewedOakvale -or $PrepareOnly -or !(Test-Path -LiteralPath $dir)) {
+    if ($ShaderSeed) {
+        $sourceRun = Join-Path $runs $ShaderSeed
+        if ((Get-Content -LiteralPath (Join-Path $sourceRun 'exit.txt') -Raw).Trim() -ne 'ExitCode=0') {
+            throw 'Choose a completed shader seed run.'
+        }
+        $seedFolder = Join-Path $sourceRun 'saves/shadercache/4D5300D1'
+        if (!(Test-Path -LiteralPath (Join-Path $seedFolder 'programs.list') -PathType Leaf) -or
+            !(Get-ChildItem -LiteralPath $seedFolder -File -Filter '*.bin')) {
+            throw 'Incomplete shader seed.'
+        }
+    }
     $dir = New-Item -ItemType Directory -Path (Join-Path $runs $Variant)
     if ($ResumeOakvale) {
         $CachedGraphics = $true
@@ -77,8 +116,12 @@ if (!$ReviewedOakvale -or $PrepareOnly -or !(Test-Path -LiteralPath $dir)) {
     $game = Join-Path $dir 'game'
     if ($ReviewedOakvale) {
         Copy-Item -LiteralPath (Join-Path $runs 'oak10pt/saves/UDATA') -Destination $saves.FullName -Recurse
-        $shaderRun = if ($Smooth) { 'oak17o2' } else { 'oak16padC' }
-        Copy-Item -LiteralPath (Join-Path $runs "$shaderRun/saves/shadercache") -Destination $saves.FullName -Recurse
+        if ($ShaderCatalog) {
+            Copy-Item -LiteralPath (Join-Path $catalogRoot 'shadercache') -Destination $saves.FullName -Recurse
+            Copy-Item -LiteralPath (Join-Path $catalogRoot 'shader-order.txt') -Destination $dir
+        } else {
+            Copy-Item -LiteralPath (Join-Path $runs "$shaderRun/saves/shadercache") -Destination $saves.FullName -Recurse
+        }
         Copy-Item -LiteralPath $data -Destination $game -Recurse
         Copy-Item -LiteralPath (Join-Path $bankRoot 'text.biz') -Destination (Join-Path $game 'Data/lang/English/text.biz') -Force
         Copy-Item -LiteralPath (Join-Path $bankRoot 'text.big') -Destination $english
@@ -127,7 +170,14 @@ if ($ReviewedOakvale) {
     }
     $shaderDir = Join-Path $dir 'saves/shadercache/4D5300D1'
     $count = @(Get-ChildItem -LiteralPath $shaderDir -File -Filter '*.bin').Count
-    if (!$count) { throw 'Missing shader binaries.' }
+    if ($ShaderCatalog) {
+        $order = @($catalogData.programs | ForEach-Object { "$($_.key) $([int]($_.group -eq 'startup'))" })
+        $actual = Get-Content -LiteralPath (Join-Path $dir 'shader-order.txt')
+        if (!$order.Count -or ($order -join ',') -cne ($actual -join ',') -or
+            $catalogData.xbe -ne $expectedFiles['game/default.xbe'] -or
+            (Get-FileHash -LiteralPath (Join-Path $shaderDir 'programs.list')).Hash -ne $catalogData.list_sha256 -or
+            $count -ne @($catalogData.programs | Where-Object binary).Count) { throw 'Catalog mismatch.' }
+    } elseif (!$count) { throw 'Missing shader binaries.' }
     $env:RECOMP_GPU_SHADER_CACHE = '1'
     $env:RECOMP_XMV = 'skip'
     $env:RECOMP_D3D_DEVICE_PTR = '0x862288'
@@ -145,7 +195,7 @@ if ($ReviewedOakvale) {
     $env:RECOMP_PAD_SCRIPT = $null
     $env:RECOMP_FB_DUMP = $null
     if (!$PSBoundParameters.ContainsKey('Seconds')) { $Seconds = 300 }
-    @{ reportMs=$reportMs; mode=$mode; exe=$buildInfo.exe; shaders=$count; files=$expectedFiles } | ConvertTo-Json | Set-Content -LiteralPath $marker -Encoding ascii
+    @{ reportMs=$reportMs; mode=$mode; exe=$buildInfo.exe; shaderSeed=$shaderRun; shaders=$count; files=$expectedFiles } | ConvertTo-Json | Set-Content -LiteralPath $marker -Encoding ascii
 }
 $env:PATH = (Join-Path $root 'work/toolchain/mingw-gcc-15.3.0/mingw64/bin') + ';' + $env:PATH
 $env:RECOMP_PB_EXEC = '1'
@@ -160,13 +210,59 @@ if ($Gpu) {
 $env:RECOMP_WATCHDOG_SECS = "$Seconds"
 Get-ChildItem Env: | Where-Object Name -match '^(RECOMP_|FABLE_DIAG_)' | Sort-Object Name | Out-File (Join-Path $dir 'env.txt')
 if ($PrepareOnly) { Write-Output "Prepared $dir with $count shader binaries."; return }
+
+function Write-FrameTimeline {
+    param($State, [switch]$Final)
+    if (!$State) { return }
+    try {
+        $chunk = $State.Pending + $State.Reader.ReadToEnd()
+        $lines = $chunk.Split([char]10)
+        $State.Pending = $lines[-1]
+        $limit = $lines.Length - 1
+        if ($Final) { $limit++ }
+        for ($i = 0; $i -lt $limit; $i++) {
+            $line = $lines[$i].Trim()
+            if ($ShaderCatalog -and !$State.Signalled -and $line -match '\\Sound\\Oakvale\.wma$') {
+                [IO.File]::WriteAllText((Join-Path $dir 'area.ready'), 'oakvale')
+                $State.Signalled = $true
+            }
+            if ($line -match '\[(CATALOG|PREVIEW)\]') {
+                $State.Writer.WriteLine((Get-Date -Format 'HH:mm:ss.fff') + [char]9 + [long]([Diagnostics.Stopwatch]::GetTimestamp() * 1e6 / [Diagnostics.Stopwatch]::Frequency) + [char]9 + $line)
+            }
+            if ($line -match 'Oakvale\.wma|\[GPU\] pacing:|\[GPUGL\] (frame|shaders)|\[OHCI0\] stats|\[IRQ\] posted|\[APU\] health|\[FBWIN\]') {
+                $us = [long]([Diagnostics.Stopwatch]::GetTimestamp() * 1e6 / [Diagnostics.Stopwatch]::Frequency)
+                $State.Writer.WriteLine((Get-Date -Format 'HH:mm:ss.fff') + [char]9 + $us + [char]9 + $line)
+            }
+        }
+        $State.Writer.Flush()
+    } catch {
+        Write-Warning "Timeline paused: $_"
+    }
+}
+$traceState = $null
+$pollMs = 2000
 $style = if ($env:RECOMP_FB_WINDOW -eq '1') { 'Normal' } else { 'Hidden' }
 $process = Start-Process -FilePath $exe -WorkingDirectory $dir -WindowStyle $style -PassThru -RedirectStandardOutput (Join-Path $dir 'out.log') -RedirectStandardError (Join-Path $dir 'err.log')
 try {
     $process.Id | Out-File (Join-Path $dir 'pid.txt')
     $timer = [Diagnostics.Stopwatch]::StartNew()
+    if ($Timeline) {
+        $reader = $writer = $null
+        try {
+            $reader = [IO.StreamReader]::new([IO.File]::Open((Join-Path $dir 'err.log'), 'Open', 'Read', 'ReadWrite'))
+            $writer = [IO.StreamWriter]::new((Join-Path $dir 'timeline.tsv'), $false)
+            $writer.WriteLine("local_time" + [char]9 + "observed_qpc_us" + [char]9 + "log")
+            $traceState = @{ Reader=$reader; Writer=$writer; Pending='' }
+            $pollMs = 250
+        } catch {
+            if ($reader) { $reader.Dispose() }
+            if ($writer) { $writer.Dispose() }
+            Write-Warning "Timeline unavailable: $_"
+        }
+    }
     $checkUsb = $env:RECOMP_USB_STATS -eq '1' -and $env:RECOMP_USB_PADS -eq '1'
-    while (!$process.WaitForExit(2000)) {
+    while (!$process.WaitForExit($pollMs)) {
+        Write-FrameTimeline $traceState
         if ($timer.Elapsed.TotalSeconds -gt ($Seconds + 40)) {
             throw 'O processo continuou ativo 40 segundos após o prazo do watchdog.'
         }
@@ -188,5 +284,10 @@ try {
         if (!$process.WaitForExit(5000)) { $process.Kill() }
     }
     $process.WaitForExit()
+    if ($traceState) {
+        Write-FrameTimeline $traceState -Final
+        $traceState.Reader.Dispose()
+        $traceState.Writer.Dispose()
+    }
     "ExitCode=$($process.ExitCode)" | Tee-Object (Join-Path $dir 'exit.txt')
 }
