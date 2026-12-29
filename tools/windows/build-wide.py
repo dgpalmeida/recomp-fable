@@ -2,6 +2,7 @@
 import hashlib
 import json
 from pathlib import Path
+from parent_build import parent_sha
 import runpy
 import subprocess
 
@@ -22,7 +23,7 @@ def digest(path):
 
 
 parent = json.loads((base/'build.json').read_text())
-if parent['exe'] != digest(base/'fibers-depth.exe') or parent['generator'] != 'depth-v1':
+if parent['exe'] != parent_sha(base/'fibers-depth.exe') or parent['generator'] != 'depth-v1':
     raise ValueError('Expected depth build')
 lines = (base/'depth.rsp').read_text(encoding='utf8').splitlines()
 

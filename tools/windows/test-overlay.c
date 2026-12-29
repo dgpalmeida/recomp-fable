@@ -1,0 +1,66 @@
+#include <assert.h>
+#include <string.h>
+#include <stdio.h>
+#include "nv2a_backend.h"
+typedef int GLint;
+#define GL_LEQUAL 0x203
+#define GL_SRC_ALPHA 0x302
+#define GL_ONE_MINUS_SRC_ALPHA 0x303
+#define SH_SCISSOR 0
+static int wide;
+int oak_wide_source(void) { return wide; }
+static struct { int vp[4], sc[4], cap[1]; } s_sh;
+static void sh_viewport(int x,int y,int w,int h) {
+    int r[] = {x,y,w,h}; memcpy(s_sh.vp,r,sizeof r);
+}
+static void sh_scissor(int x,int y,int w,int h) {
+    int r[] = {x,y,w,h}; memcpy(s_sh.sc,r,sizeof r);
+}
+#include "overlay.inc"
+
+int main(void) {
+    Nv2aSurface s = {.width=640,.height=480};
+    Nv2aRenderState r = {.blend_enable=1,.alpha_test_enable=1};
+    Nv2aPixelState p = {0};
+    Nv2aProgramBatch prog = {0};
+    Nv2aBatch b = {.state=&r,.pixel=&p,.program=&prog};
+    p.rc.stage_program=1; p.rc.final0=12; p.rc.final1=0x1c00;
+    p.stage[0].tex.color=1;
+    p.stage[0].tex.width=p.stage[0].tex.height=512;
+    sh_viewport(0,0,640,480);
+    sh_scissor(160,20,320,80);
+    assert(!font_begin(&s,&b).active);
+    wide=1;
+    for (int sc=0;sc<2;sc++) {
+        s_sh.cap[0]=sc;
+        FontView v=font_begin(&s,&b);
+        assert(v.active && s_sh.vp[0]==80 && s_sh.vp[2]==480);
+        assert(s_sh.sc[0]==(sc?200:160) && s_sh.sc[2]==(sc?240:320));
+        font_end(&v);
+        assert(!memcmp(s_sh.vp,v.vp,sizeof v.vp) && !memcmp(s_sh.sc,v.sc,sizeof v.sc));
+    }
+    p.stage[0].tex.color=12;
+    assert(!font_begin(&s,&b).active);
+    r.blend_enable=r.alpha_test_enable=0;
+    r.depth_test_enable=r.depth_write=1; r.depth_func=GL_LEQUAL;
+    p.stage[0].tex.width=p.stage[0].tex.height=256;
+    p.stage[1].tex.width=p.stage[1].tex.height=1;
+    p.rc.stage_program=33; p.rc.final0=0x080C000F; p.rc.final1=0x080C1C00;
+    prog.index_count=3171;
+    assert(oak_candidate(&s,&b));
+    r.zpass_enable=1; assert(!oak_candidate(&s,&b));
+    r.zpass_enable=0; prog.index_count-=3; assert(!oak_candidate(&s,&b));
+    r.depth_test_enable=r.depth_write=0;
+    r.blend_enable=r.alpha_test_enable=1;
+    r.blend_src=GL_SRC_ALPHA; r.blend_dst=GL_ONE_MINUS_SRC_ALPHA;
+    p.stage[0].tex.color=14;
+    p.stage[0].tex.width=p.stage[0].tex.height=32;
+    FontView button=font_begin(&s,&b);
+    assert(button.active && s_sh.vp[0]==80 && s_sh.vp[2]==480);
+    assert(font_x(480,640)==440 && font_x(160,640)==200);
+    font_end(&button);
+    assert(s_sh.vp[0]==0 && s_sh.vp[2]==640 && hud_draws==1);
+    r.depth_test_enable=1; assert(!font_begin(&s,&b).active);
+    r.depth_test_enable=0; wide=0; assert(!font_begin(&s,&b).active);
+    puts("PASS overlay, clip restore, 4:3, model, guest query guard");
+}

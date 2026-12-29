@@ -1,6 +1,9 @@
 /game/*
 !/game/README.md
 /work/
+/Recomp/testes/
+/Recomp/backup/
+*.nro
 /build/
 /dist/
 /INSTALACOES-LOCAIS.md

@@ -2,6 +2,7 @@
 import hashlib
 import json
 from pathlib import Path
+from parent_build import parent_sha
 import runpy
 import subprocess
 
@@ -17,7 +18,7 @@ def digest(path):
 
 
 parent = json.loads((base / "build.json").read_text())
-if digest(base / "fibers-quiet-kernel.exe") != parent["exe"]:
+if parent_sha(base / "fibers-quiet-kernel.exe") != parent["exe"]:
     raise RuntimeError("Unexpected kernel build")
 code = (runs / "nv2a_gl.c").read_text(encoding="utf8")
 header = runs / "nv2a_gl_api.h"

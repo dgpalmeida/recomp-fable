@@ -17,6 +17,7 @@ param(
     [switch]$PreviewProbe,
     [switch]$DepthBuild,
     [switch]$WideBuild,
+    [switch]$OverlayBuild,
     [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$ShaderCatalog,
     [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$ShaderSeed,
     [switch]$Timeline,
@@ -27,11 +28,12 @@ $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $runs = Join-Path $root 'work/recomp/windows-mingw/nv2a-wait-01'
 $exe = (Resolve-Path -LiteralPath $Executable).Path
 $active = Get-Process -Name 'fibers*','title_4d5300d1','probe' -ErrorAction SilentlyContinue |
-    Where-Object { $_.Path -and $_.Path.StartsWith("$root\work\recomp\", [StringComparison]::OrdinalIgnoreCase) }
+    Where-Object { $_.Path -and ($_.Path.StartsWith("$root\work\recomp\", [StringComparison]::OrdinalIgnoreCase) -or $_.Path.StartsWith("$root\Recomp\testes\PC\", [StringComparison]::OrdinalIgnoreCase)) }
 if ($active) {
     throw "Já existe um teste de Fable ativo (PID $($active.Id)). Encerre a janela antes de repetir."
 }
 $catalogData = $null
+if ($OverlayBuild) { $WideBuild = $true }
 if ($WideBuild -and $DepthBuild) { throw 'Select -WideBuild or -DepthBuild.' }
 if ($WideBuild) { $DepthBuild = $true }
 if ($DepthBuild -and $PreviewProbe) { throw 'Select one build.' }
@@ -62,6 +64,7 @@ if ($ShaderCatalog) { $profile = 'oak-catalog'; $shaderRun = "catalog/$ShaderCat
 if ($PreviewProbe) { $profile = 'oak-snapshot' }
 if ($DepthBuild) { $profile = 'oak-depth' }
 if ($WideBuild) { $profile = 'oak-wide' }
+if ($OverlayBuild) { $profile = 'oak-overlay' }
 $mode = if ($Smooth -and !$SyncReadback) { 'async' } else { 'sync' }
 if ($PrepareOnly -and !$ReviewedOakvale) { throw 'Use -PrepareOnly with -ReviewedOakvale.' }
 if ($ReviewedOakvale) {
@@ -70,6 +73,11 @@ if ($ReviewedOakvale) {
     $bankRoot = Join-Path $root 'work/ptbr/oak-v2'
     $manifest = Get-Content -Raw -LiteralPath (Join-Path $bankRoot 'manifest.json') | ConvertFrom-Json
     $buildInfo = Get-Content -Raw -LiteralPath (Join-Path $root "work/recomp/windows-mingw/$profile/build.json") | ConvertFrom-Json
+    $backupExe = Join-Path $root 'Recomp/backup/PC/fibers-Fable.exe'
+    if ($OverlayBuild -and $exe -eq $backupExe) {
+        $backupInfo = Get-Content -Raw -LiteralPath (Join-Path $root 'Recomp/backup/PC/versao.json') | ConvertFrom-Json
+        $buildInfo.exe = $backupInfo.sha256
+    }
     if ((Get-FileHash -LiteralPath $exe).Hash -ne $buildInfo.exe) { throw 'Unexpected optimized binary.' }
     $dir = Join-Path $runs $Variant
     $marker = Join-Path $dir 'prepared.json'
@@ -297,5 +305,7 @@ try {
         $traceState.Reader.Dispose()
         $traceState.Writer.Dispose()
     }
-    "ExitCode=$($process.ExitCode)" | Tee-Object (Join-Path $dir 'exit.txt')
+    $result = if ($null -eq $process.ExitCode) { 'unknown' } else { $process.ExitCode }
+    "ExitCode=$result" | Set-Content -Encoding ascii -LiteralPath (Join-Path $dir 'exit.txt')
+    Write-Output "ExitCode=$result"
 }

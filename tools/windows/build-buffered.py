@@ -1,5 +1,6 @@
 """Relink oak20 unchanged except for batching redirected stderr on Windows."""
 from pathlib import Path
+from parent_build import parent_sha
 import hashlib
 import json
 import runpy
@@ -16,7 +17,7 @@ def digest(path):
 
 
 parent = json.loads((base / "build.json").read_text())
-if digest(base / "fibers-quiet-kernel.exe") != parent["exe"]:
+if parent_sha(base / "fibers-quiet-kernel.exe") != parent["exe"]:
     raise RuntimeError("Unexpected oak20 binary")
 lines = (base / "quiet.rsp").read_text(encoding="utf8").splitlines()
 if (lines[0] != '"-o"' or not lines[-1].startswith('"-Wl,-Map,')

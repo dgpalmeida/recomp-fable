@@ -10,6 +10,8 @@ Objetivo de uso após a primeira instalação no SD: gerar localmente um execut�
 
 ## Disponível agora
 
+Em 29/12/2026, o [diagnóstico P01](oak28-p01.md) executou no Eden com saída pelo log. O executável de teste fica em `Recomp/testes/Switch`. A execução da campanha ainda depende do port do runtime.
+
 O verificador [doctor.py](../tools/switch/doctor.py) usa a biblioteca padrão de Python 3.10 ou superior. Só lê os arquivos. Os exemplos usam o Python portátil do ambiente de desenvolvimento. Em outras máquinas, substituir o caminho pelo Python instalado.
 
 ```powershell

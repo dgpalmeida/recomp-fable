@@ -220,4 +220,5 @@ if __name__ == "__main__":
         parser.error(str(exc))
     exit_file = args.run / "exit.txt"
     if exit_file.exists():
-        print(exit_file.read_text(encoding="ascii", errors="replace").strip())
+        raw = exit_file.read_bytes()
+        print(raw.decode("utf-16" if raw.startswith(b"\xff\xfe") else "utf-8-sig", errors="replace").strip())

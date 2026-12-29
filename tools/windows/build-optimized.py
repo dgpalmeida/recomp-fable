@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from parent_build import parent_sha
 import subprocess
 import time
 
@@ -26,7 +27,7 @@ def digest(path):
 
 
 def build(jobs):
-    if digest(RUNS / "fibers-wgl.exe") != "c18c1ff77c5488653324d5584a9058bd4fe3d3b15150f743f0386c38c60e669c":
+    if parent_sha(RUNS / "fibers-wgl.exe") != "c18c1ff77c5488653324d5584a9058bd4fe3d3b15150f743f0386c38c60e669c":
         raise ValueError("Unexpected baseline executable")
     runtime = json.loads((BASE / "runtime/runtime.json").read_text())
     paths = [GEN.parent.parent, GEN.parent, GEN]
@@ -78,7 +79,7 @@ def build(jobs):
         raise ValueError("Invalid executable")
     tmp.replace(EXE)
     (OUT / "build.json").write_text(json.dumps(dict(flags=flags, compiler=digest(CLANG),
-        exe=digest(EXE), original=digest(RUNS / "fibers-wgl.exe"), modules=len(plan)), indent=2))
+        exe=digest(EXE), original=parent_sha(RUNS / "fibers-wgl.exe"), modules=len(plan)), indent=2))
     print(EXE, digest(EXE))
 
 

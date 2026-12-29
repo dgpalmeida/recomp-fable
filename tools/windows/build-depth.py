@@ -4,6 +4,7 @@ Requires a completed build-catalog.py --preview. No guest ABI changes.
 import hashlib
 import json
 from pathlib import Path
+from parent_build import parent_sha
 import runpy
 import subprocess
 
@@ -22,7 +23,7 @@ def digest(p):
 
 
 parent = json.loads((base / 'build.json').read_text())
-if digest(base / 'fibers-snapshot.exe') != parent['exe'] or digest(base / 'nv2a_gl.c') != parent['source']:
+if parent_sha(base / 'fibers-snapshot.exe') != parent['exe'] or digest(base / 'nv2a_gl.c') != parent['source']:
     raise RuntimeError('Unexpected snapshot build')
 (out / 'nv2a_gl_api.h').write_bytes((base / 'nv2a_gl_api.h').read_bytes())
 gen = runpy.run_path(str(Path(__file__).with_name('depth-shader.py')))

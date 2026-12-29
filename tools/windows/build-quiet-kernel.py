@@ -2,6 +2,7 @@
 import hashlib
 import json
 from pathlib import Path
+from parent_build import parent_sha
 import runpy
 import subprocess
 
@@ -19,7 +20,7 @@ def digest(path):
 
 
 info = json.loads((base / "build.json").read_text())
-if digest(base / "fibers-smooth.exe") != info["exe"]:
+if parent_sha(base / "fibers-smooth.exe") != info["exe"]:
     raise RuntimeError("Unexpected oak-smooth binary")
 code = bridge.read_text(encoding="utf8")
 # Only remove the timed diagnostic block. Keep error logs and kernel dispatch.
@@ -47,7 +48,7 @@ lines[-1] = f'"-Wl,-Map,{out.as_posix()}/title.map"'
 rsp = out / "quiet.rsp"
 rsp.write_text("\n".join(lines) + "\n", encoding="utf8")
 subprocess.run([gcc, "@" + str(rsp)], check=True)
-if b"[KERNEL] summary:" in tmp.read_bytes() or b"[KERNEL] summary:" not in (base / "fibers-smooth.exe").read_bytes():
+if b"[KERNEL] summary:" in tmp.read_bytes() or ((base / "fibers-smooth.exe").exists() and b"[KERNEL] summary:" not in (base / "fibers-smooth.exe").read_bytes()):
     raise RuntimeError("Kernel summary check failed")
 tmp.replace(exe)
 manifest = {"exe": digest(exe), "base": info["exe"], "bridge": digest(bridge)}

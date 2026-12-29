@@ -1,5 +1,7 @@
 # Retomada do Recomp Fable
 
+**29/12/2026** · [P01 executado no Eden e oak29hud em teste](oak28-p01.md). Abrir a versão atual por Recomp/testes/PC/Jogar.cmd. Preservar apenas um backup por plataforma. Não confundir a execução do diagnóstico com a inicialização do jogo no Switch.
+
 **28/12/2026 · oak27wide encerrada** · Doug aprovou a imagem e a jogabilidade em 16:9. Texto esticado e ursinho invisível continuam em aberto. [Medições e plano do Switch](switch.md). Priorizar o primeiro NRO de diagnóstico e manter a [oak26depth em 4:3](tela-switch.md) como controle. Preservar o registro da oak27wide e usar outro nome para novas sessões.
 
 [Meta do projeto e oito etapas](meta.md) · Etapa 1 em andamento. Preservar as referências e todos os saves. [oak25snapshot encerrada e oak26depth preparada](oak26.md). Combinar a próxima partida com Doug antes de abrir. Não é necessário usar F8.
