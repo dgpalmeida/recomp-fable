@@ -4,12 +4,16 @@ from pathlib import Path
 import runpy
 import subprocess
 import tempfile
+import sys
 
 cfg = runpy.run_path(str(Path(__file__).with_name('build-fibers.py')))
 out = cfg['HERE'].parent / 'oak-wide'
 spec = next(x.strip('"') for x in (out/'wide.rsp').read_text().splitlines() if '-specs=' in x)
 fb = (out/'fb_wide.c').read_text(encoding='utf8')
 cam = (out/'recomp_0052.c').read_text(encoding='utf8')
+if '--overlay' in sys.argv:
+    out = out.parent/'oak-overlay'
+    fb = (out/'fb_wide.c').read_text(encoding='utf8')
 start = cam.index('    if (MEMF(ebx + 0xB0) == 640.0f')
 formula = cam[start:cam.index('\n    }', start)+6]
 start = fb.index('static int fb_copy_presented_frame(')

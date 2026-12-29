@@ -8,6 +8,7 @@ typedef int GLint;
 #define GL_ONE_MINUS_SRC_ALPHA 0x303
 #define SH_SCISSOR 0
 static int wide;
+int oak_project_bounds(float *box) { (void)box; return 0; }
 int oak_wide_source(void) { return wide; }
 static struct { int vp[4], sc[4], cap[1]; } s_sh;
 static void sh_viewport(int x,int y,int w,int h) {
@@ -19,6 +20,13 @@ static void sh_scissor(int x,int y,int w,int h) {
 #include "overlay.inc"
 
 int main(void) {
+    assert(hud_corner((float[]){50,40,135,74})==1);
+    assert(hud_corner((float[]){454,35,603,179})==2);
+    assert(hud_corner((float[]){72,368,191,452})==3);
+    assert(hud_corner((float[]){493,371,588,451})==4);
+    assert(!hud_corner((float[]){400,404,438,430}));
+    assert(!hud_corner((float[]){456,300,500,330}));
+    assert(!hud_corner((float[]){40,360,552,430}));
     Nv2aSurface s = {.width=640,.height=480};
     Nv2aRenderState r = {.blend_enable=1,.alpha_test_enable=1};
     Nv2aPixelState p = {0};

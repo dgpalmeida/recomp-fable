@@ -1,4 +1,4 @@
-"""Isolated oak28 test. The previous camera and shader binaries remain usable."""
+"""Oak30 HUD anchors, filtered output and item-local depth prepass."""
 import hashlib
 import json
 from pathlib import Path
@@ -32,32 +32,23 @@ end = gl.index('    if (!pb->raw)', start)
 gl = gl[:start] + '''    FontView font = font_begin(s,b);
     GLenum prim = prim_setup(b, p, t.rt ? t.sc : 1.0f);
     int item = !query && oak_candidate(s,b);
-    int measuring = !query && !rs->zpass_enable && item_begin(s,b,clamp_z);
-    unsigned i = __atomic_load_n(&item_count, __ATOMIC_RELAXED);
-    unsigned mode = item && measuring ? i % 4 : 0;
-    if (measuring) probe_mode[i] = mode;
-    if (mode) {
-        /* Depth and color writes off. No guest query or stencil side effects. */
-        int mask = s_sh.cmask, cull = s_sh.cap[SH_CULL], z = s_sh.cap[SH_DEPTH];
+    if (item && s_sh.cap[SH_DEPTH] == 1 && s_sh.depth_mask == 1) {
+        /* Seed far depth only inside the actual silhouette. The colour pass
+           still depth-tests the object's own triangles in their normal order. */
+        int mask = s_sh.cmask;
         sh_color_mask(0,0,0,0);
-        sh_depth_mask(0);
-        if (mode & 1) sh_cap(SH_CULL,GL_CULL_FACE,0);
-        if (mode & 2) sh_cap(SH_DEPTH,GL_DEPTH_TEST,0);
+        glDepthFunc(GL_ALWAYS);
+        glDepthRange(1.0,1.0);
         glDrawElements(prim,pb->index_count,GL_UNSIGNED_SHORT,(const void *)ioff);
-        glEndQuery(GL_SAMPLES_PASSED);
-        item_pending = 1;
-        sh_cap(SH_CULL,GL_CULL_FACE,cull);
-        sh_cap(SH_DEPTH,GL_DEPTH_TEST,z);
-        sh_depth_mask(1);
+        glDepthRange((double)s_near01,1.0);
+        glDepthFunc(s_sh.depth_func);
         sh_color_mask(mask&1,mask&2,mask&4,mask&8);
-    }
-    if (item) {
         __atomic_fetch_add(&model_draws, 1, __ATOMIC_RELAXED);
-        glDepthRange(0.0, 0.001);
     }
+    int measuring = !query && !rs->zpass_enable && item_begin(s,b,clamp_z);
+    if (measuring) probe_mode[__atomic_load_n(&item_count,__ATOMIC_RELAXED)] = item ? 4 : 0;
     glDrawElements(prim,pb->index_count,GL_UNSIGNED_SHORT,(const void *)ioff);
-    if (item) glDepthRange((double)s_near01, 1.0);
-    if (measuring && !mode) { glEndQuery(GL_SAMPLES_PASSED); item_pending = 1; }
+    if (measuring) { glEndQuery(GL_SAMPLES_PASSED); item_pending = 1; }
     font_end(&font);
 ''' + gl[end:]
 gl = patch(gl, 'texture,cull,low,high', 'texture,cull,low,high,probe')
@@ -65,10 +56,30 @@ gl = patch(gl, r'%08X,%u,%.9g,%.9g\n', r'%08X,%u,%.9g,%.9g,%u\n')
 gl = patch(gl, 'v->cull, v->low, v->high);', 'v->cull, v->low, v->high, probe_mode[i]);')
 gl = patch(gl, 'void oak_save_samples(void)\n{', r'''void oak_save_samples(void)
 {
+    for (int k=0;k<4;k++) fprintf(stderr,"[overlay] corner%d=%u\n", k+1,__atomic_load_n(&anchors[k],__ATOMIC_RELAXED));
     fprintf(stderr,"[overlay] hud=%u\n",__atomic_load_n(&hud_draws,__ATOMIC_RELAXED));
     fprintf(stderr,"[overlay] font=%u model=%u\n", __atomic_load_n(&font_draws,__ATOMIC_RELAXED),
             __atomic_load_n(&model_draws,__ATOMIC_RELAXED));''')
 lines = (wide/'wide.rsp').read_text(encoding='utf8').splitlines()
+src = cfg['SRC']
+pb = (depth/'nv2a_pb_exec.c').read_text(encoding='utf8') + '\n' + (here/'hud-position.inc').read_text()
+present = (wide/'gpu_wide.c').read_text(encoding='utf8')
+present = patch(present, 'return float4(t.Sample(s, i.uv).rgb, 1);',
+    'uint w,h; t.GetDimensions(w,h); float2 res=float2(w,h); '
+    'float2 pos=i.uv*res-0.5; float2 f=frac(pos); '
+    'float2 sharp=lerp(f,f*f*(3.0-2.0*f),0.65); '
+    'return float4(t.SampleLevel(s,(floor(pos)+sharp+0.5)/res,0).rgb,1);')
+for folder,name,code in ((depth,'nv2a_pb_exec',pb),(wide,'gpu_wide',present)):
+    file = out/(name+'.c')
+    file.write_text(code,encoding='utf8')
+    obj = file.with_suffix('.o')
+    flags = '-DNOMINMAX -DWIN32_LEAN_AND_MEAN -O2 -DNDEBUG -std=gnu11'.split()
+    includes = ['-I'+str(src/x) for x in ('kernel','','platform','apu','usb','input','video')]
+    subprocess.run([cfg['GCC'],*flags,*includes,'-c',file,'-o',obj],check=True)
+    key = '"'+(folder/obj.name).as_posix()+'"'
+    if lines.count(key)!=1:
+        raise ValueError(key)
+    lines[lines.index(key)] = '"'+obj.as_posix()+'"'
 for old, code in ((wide/'fb_wide.o', fb), (depth/'nv2a_gl.o', gl)):
     key = f'"{old.as_posix()}"'
     if lines.count(key) != 1:
@@ -88,5 +99,5 @@ print(info)
 import sys
 sys.path.insert(0, str(here.parent))
 from publish_test import publish
-print(publish('PC', exe, 'oak29hud'))
+print(publish('PC', exe, 'oak30edges'))
 exe.unlink()

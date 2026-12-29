@@ -4,6 +4,34 @@ static unsigned font_draws, hud_draws, model_draws, probe_mode[256];
 typedef struct { GLint vp[4], sc[4]; int active; } FontView;
 
 static int font_x(int x, int width) { return (width + 6*x + 4)/8; }
+extern int oak_project_bounds(float *box);
+static unsigned anchors[4];
+static int hud_corner(const float *b)
+{
+    /* Preserve the centre, the tutorial and the advance prompt. Require
+       an entire sampled box to fit in one of the four HUD regions. */
+    if (b[2] <= 214 && b[3] <= 103) return 1;
+    if (b[0] >= 422 && b[3] <= 223) return 2;
+    if (b[2] <= 214 && b[1] >= 350) return 3;
+    if (b[0] >= 450 && b[1] >= 350) return 4;
+    return 0;
+}
+
+static int hud_anchor(const Nv2aBatch *b)
+{
+    float box[4]={0};
+    if (b->program) return oak_project_bounds(box) ? hud_corner(box) : 0;
+    if (!b->full || !b->count || b->count>768) return 0;
+    for (unsigned i=0; i<b->count; ++i) {
+        float x=b->full[i].pos[0], y=b->full[i].pos[1];
+        if (!(x>=-4 && x<=644 && y>=-4 && y<=484)) return 0;
+        if (!i || x<box[0]) box[0]=x;
+        if (!i || y<box[1]) box[1]=y;
+        if (!i || x>box[2]) box[2]=x;
+        if (!i || y>box[3]) box[3]=y;
+    }
+    return hud_corner(box);
+}
 
 static FontView font_begin(const Nv2aSurface *s, const Nv2aBatch *b)
 {
@@ -27,10 +55,14 @@ static FontView font_begin(const Nv2aSurface *s, const Nv2aBatch *b)
     memcpy(saved.sc, s_sh.sc, sizeof saved.sc);
     int w = saved.vp[2], x = saved.sc[0];
     saved.active = 1;
-    sh_viewport(saved.vp[0]+w/8, saved.vp[1], w*3/4, saved.vp[3]);
+    int corner=hud_anchor(b);
+    int dx=corner ? (corner%2 ? -1 : 1)*w/8 : 0;
+    int dy=corner ? (corner<=2 ? -1 : 1)*saved.vp[3]/30 : 0;
+    if (corner) __atomic_fetch_add(&anchors[corner-1],1,__ATOMIC_RELAXED);
+    sh_viewport(saved.vp[0]+w/8+dx, saved.vp[1]+dy, w*3/4, saved.vp[3]);
     if (s_sh.cap[SH_SCISSOR] == 1) {
         saved.active = 2;
-        sh_scissor(font_x(x,w), saved.sc[1], font_x(x+saved.sc[2],w)-font_x(x,w), saved.sc[3]);
+        sh_scissor(font_x(x,w)+dx, saved.sc[1]+dy, font_x(x+saved.sc[2],w)-font_x(x,w), saved.sc[3]);
     }
     __atomic_fetch_add(text ? &font_draws : &hud_draws, 1, __ATOMIC_RELAXED);
     return saved;
