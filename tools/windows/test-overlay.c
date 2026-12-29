@@ -8,7 +8,12 @@ typedef int GLint;
 #define GL_ONE_MINUS_SRC_ALPHA 0x303
 #define SH_SCISSOR 0
 static int wide;
-int oak_project_bounds(float *box) { (void)box; return 0; }
+static const float *projected;
+int oak_project_bounds(float *box) {
+    if (!projected) return 0;
+    memcpy(box, projected, 4*sizeof(float));
+    return 1;
+}
 int oak_wide_source(void) { return wide; }
 static struct { int vp[4], sc[4], cap[1]; } s_sh;
 static void sh_viewport(int x,int y,int w,int h) {
@@ -21,7 +26,7 @@ static void sh_scissor(int x,int y,int w,int h) {
 
 int main(void) {
     assert(hud_corner((float[]){50,40,135,74})==1);
-    assert(hud_corner((float[]){454,35,603,179})==2);
+    assert(hud_corner((float[]){454,35,603,179})==0);
     assert(hud_corner((float[]){72,368,191,452})==3);
     assert(hud_corner((float[]){493,371,588,451})==4);
     assert(!hud_corner((float[]){400,404,438,430}));
@@ -68,7 +73,25 @@ int main(void) {
     assert(font_x(480,640)==440 && font_x(160,640)==200);
     font_end(&button);
     assert(s_sh.vp[0]==0 && s_sh.vp[2]==640 && hud_draws==1);
+    /* A padded frame, map, small dots, compass and an unprojectable draw
+       must receive identical viewport and clip offsets. */
+    const float layers[][4]={{410,12,640,240},{454,35,603,179},
+                             {490,100,496,106},{564,32,592,60}};
+    sh_scissor(400,0,240,240);
+    for(int i=0;i<5;i++) {
+        projected=i<4?layers[i]:NULL;
+        FontView layer=font_begin(&s,&b);
+        assert(layer.active==2 && s_sh.vp[0]==80 && s_sh.vp[1]==0);
+        assert(s_sh.vp[2]==480 && s_sh.sc[0]==380 && s_sh.sc[2]==180);
+        font_end(&layer);
+        assert(s_sh.vp[0]==0 && s_sh.sc[0]==400 && s_sh.sc[2]==240);
+    }
+    projected=(float[]){493,371,588,451};
+    FontView bottom=font_begin(&s,&b);
+    assert(s_sh.vp[0]==160 && s_sh.vp[1]==16);
+    font_end(&bottom);
+    projected=NULL;
     r.depth_test_enable=1; assert(!font_begin(&s,&b).active);
     r.depth_test_enable=0; wide=0; assert(!font_begin(&s,&b).active);
-    puts("PASS overlay, clip restore, 4:3, model, guest query guard");
+    puts("PASS minimap group, lower HUD, clip restore, 4:3, model, guest query guard");
 }

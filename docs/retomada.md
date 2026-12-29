@@ -1,5 +1,7 @@
 # Retomada do Recomp Fable
 
+**29/12/2026 · oak31map pronta, aguardando teste** · A captura da oak30 mostrou o mapa à direita da moldura. A oak31 mantém as camadas do minimapa na posição da oak29 e preserva as outras três âncoras e o filtro da oak30. Conferir aros, bússola e pontos durante a rotação. A oak30 atingiu o limite de 600 s sem gravar item-samples.csv. O teste do ursinho continua pendente.
+
 **29/12/2026** · [P01 executado no Eden, oak29hud medida e oak30edges preparada](oak28-p01.md). Abrir a versão atual por Recomp/testes/PC/Jogar.cmd. Preservar apenas um backup por plataforma. Não confundir a execução do diagnóstico com a inicialização do jogo no Switch.
 
 **28/12/2026 · oak27wide encerrada** · Doug aprovou a imagem e a jogabilidade em 16:9. Texto esticado e ursinho invisível continuam em aberto. [Medições e plano do Switch](switch.md). Priorizar o primeiro NRO de diagnóstico e manter a [oak26depth em 4:3](tela-switch.md) como controle. Preservar o registro da oak27wide e usar outro nome para novas sessões.

@@ -8,10 +8,10 @@ extern int oak_project_bounds(float *box);
 static unsigned anchors[4];
 static int hud_corner(const float *b)
 {
-    /* Preserve the centre, the tutorial and the advance prompt. Require
-       an entire sampled box to fit in one of the four HUD regions. */
+    /* The minimap ring can span several regions or have no projected box.
+       Keep the entire upper right on the common oak29 transform, including
+       the small markers that could otherwise move independently. */
     if (b[2] <= 214 && b[3] <= 103) return 1;
-    if (b[0] >= 422 && b[3] <= 223) return 2;
     if (b[2] <= 214 && b[1] >= 350) return 3;
     if (b[0] >= 450 && b[1] >= 350) return 4;
     return 0;

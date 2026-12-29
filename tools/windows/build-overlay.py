@@ -1,4 +1,4 @@
-"""Oak30 HUD anchors, filtered output and item-local depth prepass."""
+"""Oak31 grouped minimap, filtered output and item-local depth prepass."""
 import hashlib
 import json
 from pathlib import Path
@@ -99,5 +99,5 @@ print(info)
 import sys
 sys.path.insert(0, str(here.parent))
 from publish_test import publish
-print(publish('PC', exe, 'oak30edges'))
+print(publish('PC', exe, 'oak31map'))
 exe.unlink()
