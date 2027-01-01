@@ -1,11 +1,30 @@
 /* Oakvale 16:9 trial. Use the source frame classification on the GL thread. */
 extern int oak_wide_source(void);
-static unsigned font_draws, hud_draws, model_draws, probe_mode[256];
+enum { ITEM_CAPACITY=2048 };
+static unsigned font_draws, hud_draws, model_draws, probe_mode[ITEM_CAPACITY];
 /* Record the last opaque geometry before a panel, even on a one-frame
    acknowledgement. Bounded CPU-side records, no readbacks or file I/O. */
-typedef struct { unsigned frame,tris,format,w,h,stage,depth; } BeforePanel;
+typedef struct { unsigned frame,tris,format,w,h,stage,depth,texture; } BeforePanel;
 static BeforePanel last_geometry, panel_trace[2048];
 static BeforePanel previous_item;
+static BeforePanel invisible_item;
+static unsigned learned_draws;
+static unsigned last_panel_frame, first_panel_frame;
+static int same_model(BeforePanel a,BeforePanel b)
+{
+    return a.tris==b.tris && a.texture==b.texture && a.format==b.format &&
+        a.w==b.w && a.h==b.h && a.stage==b.stage && a.depth==b.depth;
+}
+/* A completed query can arrive several frames after the draw. Keep the
+   original frame to ensure a hidden world mesh cannot seed a future panel. */
+static BeforePanel recent_panel[32];
+static void item_result(unsigned frame,unsigned tris,unsigned texture,unsigned samples)
+{
+    BeforePanel p=recent_panel[frame%32];
+    if (!samples && texture && p.frame==frame && p.tris==tris && p.texture==texture &&
+        s_frame-frame<32 && frame>=first_panel_frame && same_model(p,previous_item))
+        invisible_item=p;
+}
 static unsigned trace_count;
 static void note_geometry(const Nv2aSurface *s,const Nv2aBatch *b)
 {
@@ -13,7 +32,8 @@ static void note_geometry(const Nv2aSurface *s,const Nv2aBatch *b)
         !b->state->depth_test_enable || b->program->index_count<30) return;
     const Nv2aPixelState *p=b->pixel;
     last_geometry=(BeforePanel){s_frame,b->program->index_count/3,p->stage[0].tex.color,
-        p->stage[0].tex.width,p->stage[0].tex.height,p->rc.stage_program,b->state->depth_func};
+        p->stage[0].tex.width,p->stage[0].tex.height,p->rc.stage_program,b->state->depth_func,
+        p->stage[0].tex.offset};
 }
 static void save_panels(void)
 {
@@ -43,10 +63,16 @@ static int panel_piece(const Nv2aPixelState *p)
        Never move one of those pieces to a HUD anchor by itself. */
     if (w==4 && h==4) {
         panel_parts=9;
-        if (last_geometry.frame==s_frame && last_geometry.format==12 &&
-            last_geometry.stage==33 && last_geometry.depth==GL_LEQUAL &&
-            (last_geometry.tris==144 || last_geometry.tris==188))
+        if (last_geometry.frame==s_frame && last_geometry.stage==33 &&
+            last_geometry.depth==GL_LEQUAL && last_geometry.tris) {
+            if (s_frame-last_panel_frame>1 || !same_model(previous_item,last_geometry)) {
+                first_panel_frame=s_frame;
+                invisible_item=(BeforePanel){0};
+            }
+            last_panel_frame=s_frame;
             previous_item=last_geometry;
+            recent_panel[s_frame%32]=previous_item;
+        }
         unsigned n=__atomic_load_n(&trace_count,__ATOMIC_RELAXED);
         if (last_geometry.frame==s_frame && last_geometry.tris && n<2048 &&
             (!n || panel_trace[n-1].tris!=last_geometry.tris ||
@@ -82,12 +108,13 @@ static int hud_corner(const float *b)
     if (b[0]+b[2]>=860 && b[1]+b[3]<=442 && b[2]-b[0]<=320 &&
         b[3]-b[1]<=320 && b[0]>=340 && b[3]<=280) return 2;
     if (b[2] <= 214 && b[3] <= 103) return 1;
-    if (b[2] <= 214 && b[1] >= 350) return 3;
+    if (b[2] <= 260 && b[0]<214 && b[1] >= 350) return 3;
     if (b[0] >= 450 && b[1] >= 350) return 4;
     /* Shared icon atlas: one draw can span the heart and both keypads. */
     if (b[0]<=1 && b[1]<=1 && b[2]>=639 && b[3]>=479) return 0;
     if (b[0]<214 && (b[1]<103 || b[3]>350) &&
-        (b[2]>=450 || (b[1]<103 && b[3]>350))) return -2;
+        (b[2]>=450 || (b[1]<103 && b[3]>350) ||
+         (b[2]>260 && b[1]>=350))) return -2;
     return 0;
 }
 
@@ -129,7 +156,10 @@ static FontView font_begin(const Nv2aSurface *s, const Nv2aBatch *b)
     memcpy(saved.sc, s_sh.sc, sizeof saved.sc);
     int w = saved.vp[2], x = saved.sc[0];
     saved.active = 1;
-    int corner=sprite && panel_piece(p) ? 0 : hud_anchor(b);
+    int corner=hud_anchor(b);
+    /* A shared icon batch cannot be one of the nine individual tiles. */
+    if (sprite && !(corner==-2 && p->stage[0].tex.width==32 &&
+                    p->stage[0].tex.height==32) && panel_piece(p)) corner=0;
     int active=map_active();
     if (sprite && (corner==1 || corner==3)) left_hits|=corner==1?1:2;
     if (corner==2 && sprite) ++map_hits;
@@ -168,11 +198,11 @@ static int hud_pass(const FontView *v,int pass)
     int l=v->sc[0], t=v->sc[1], r=l+v->sc[2], b=t+v->sc[3];
     int x=w*5/8, y=h/2, dx=0, dy=0;
     if (v->split>=6) {
-        int xl=w*214/640, xr=w*450/640, top=h*103/480, bot=h*350/480;
+        int xl=w*214/640, money=w*260/640, xr=w*450/640, top=h*103/480, bot=h*350/480;
         int map=v->split==7;
         int rects[][6]={
-            {0,0,xl,top,-w/8,-h/30}, {0,bot,xl,h,-w/8,h/30},
-            {xr,bot,w,h,w/8,h/30}, {xl,bot,xr,h,0,0},
+            {0,0,xl,top,-w/8,-h/30}, {0,bot,money,h,-w/8,h/30},
+            {xr,bot,w,h,w/8,h/30}, {money,bot,xr,h,0,0},
             {xl,0,map?x:w,top,0,0}, {0,top,map?x:w,y,0,0},
             {0,y,w,bot,0,0}, {x,0,w,y,w/8,-h/30}
         };
@@ -213,14 +243,18 @@ static int oak_candidate(const Nv2aSurface *s, const Nv2aBatch *b)
     unsigned n=b->program->index_count;
     unsigned w=p->stage[0].tex.width, h=p->stage[0].tex.height;
     int bear=n==3171 && w==256 && h==256;
-    int repeated=(n==432 || n==564) && s_frame-previous_item.frame==1 &&
-        n==3*previous_item.tris && w==previous_item.w && h==previous_item.h &&
-        ((w==256 && h==256) || (w==64 && h==64));
-    return (bear || repeated) && s->width == 640 && s->height == 480 &&
-        p->stage[0].tex.color == 12 && p->stage[1].tex.width == 1 &&
+    BeforePanel current={s_frame,n/3,p->stage[0].tex.color,w,h,p->rc.stage_program,
+                         r->depth_func,p->stage[0].tex.offset};
+    int repeated=n%3==0 && s_frame-previous_item.frame==1 && same_model(current,previous_item);
+    int known=current.format==12 && (bear || (repeated && (n==432 || n==564) &&
+              w==h && (w==32 || w==64 || w==256)));
+    int learned=repeated && invisible_item.texture && same_model(current,invisible_item);
+    if (!(s->width == 640 && s->height == 480 &&
+        p->stage[1].tex.width == 1 &&
         p->stage[1].tex.height == 1 && p->rc.stage_program == 0x21 &&
         p->rc.final0 == 0x080C000F && p->rc.final1 == 0x080C1C00 &&
         !r->blend_enable && !r->alpha_test_enable && !r->stencil_enable &&
         r->depth_test_enable && r->depth_write && r->depth_func == GL_LEQUAL &&
-        !r->zpass_enable && !s->color_masked;
+        !r->zpass_enable && !s->color_masked)) return 0;
+    return known ? 1 : learned ? 2 : 0;
 }

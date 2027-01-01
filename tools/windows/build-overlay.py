@@ -1,4 +1,4 @@
-"""Oak33 mixed HUD batches and item-local depth prepass."""
+"""Oak35 visibility-guided depth for 3D item previews."""
 import hashlib
 import json
 from pathlib import Path
@@ -36,7 +36,7 @@ start = gl.index('    int measuring = !query')
 end = gl.index('    if (!pb->raw)', start)
 gl = gl[:start] + '''    FontView font = font_begin(s,b);
     GLenum prim = prim_setup(b, p, t.rt ? t.sc : 1.0f);
-    int item = !query && oak_candidate(s,b);
+    int item = query ? 0 : oak_candidate(s,b);
     note_geometry(s,b);
     if (item && s_sh.cap[SH_DEPTH] == 1 && s_sh.depth_mask == 1) {
         /* Seed far depth only inside the actual silhouette. The colour pass
@@ -50,14 +50,19 @@ gl = gl[:start] + '''    FontView font = font_begin(s,b);
         glDepthFunc(s_sh.depth_func);
         sh_color_mask(mask&1,mask&2,mask&4,mask&8);
         __atomic_fetch_add(&model_draws, 1, __ATOMIC_RELAXED);
+        if (item==2) __atomic_fetch_add(&learned_draws,1,__ATOMIC_RELAXED);
     }
     int measuring = !query && !rs->zpass_enable && item_begin(s,b,clamp_z);
-    if (measuring) probe_mode[__atomic_load_n(&item_count,__ATOMIC_RELAXED)] = item ? 4 : 0;
+    if (measuring) probe_mode[__atomic_load_n(&item_count,__ATOMIC_RELAXED)] = item==2 ? 5 : item ? 4 : 0;
     for (int pass=0;pass<hud_pass_count(&font);++pass)
         if (hud_pass(&font,pass)) glDrawElements(prim,pb->index_count,GL_UNSIGNED_SHORT,(const void *)ioff);
     if (measuring) { glEndQuery(GL_SAMPLES_PASSED); item_pending = 1; }
     font_end(&font);
 ''' + gl[end:]
+gl = patch(gl, '} item_rows[256];', '} item_rows[ITEM_CAPACITY];')
+gl = patch(gl, '    if (i >= 256) return 0;', '    if (i >= ITEM_CAPACITY) return 0;')
+gl = patch(gl, '    item_rows[i].samples = count;', '''    item_rows[i].samples = count;
+    item_result(item_rows[i].frame,item_rows[i].tris,item_rows[i].texture,count);''')
 gl = patch(gl, 'texture,cull,low,high', 'texture,cull,low,high,probe')
 gl = patch(gl, r'%08X,%u,%.9g,%.9g\n', r'%08X,%u,%.9g,%.9g,%u\n')
 gl = patch(gl, 'v->cull, v->low, v->high);', 'v->cull, v->low, v->high, probe_mode[i]);')
@@ -65,6 +70,7 @@ gl = patch(gl, 'void oak_save_samples(void)\n{', r'''void oak_save_samples(void)
 {
     for (int k=0;k<4;k++) fprintf(stderr,"[overlay] corner%d=%u\n", k+1,__atomic_load_n(&anchors[k],__ATOMIC_RELAXED));
     save_panels();
+    fprintf(stderr,"[overlay] learned=%u\n",__atomic_load_n(&learned_draws,__ATOMIC_RELAXED));
     fprintf(stderr,"[overlay] panels=%u\n",__atomic_load_n(&panel_count,__ATOMIC_RELAXED));
     fprintf(stderr,"[overlay] split=%u\n",__atomic_load_n(&split_count,__ATOMIC_RELAXED));
     fprintf(stderr,"[overlay] hud=%u\n",__atomic_load_n(&hud_draws,__ATOMIC_RELAXED));
@@ -110,5 +116,5 @@ if '--stage' in sys.argv:
     raise SystemExit(0)
 sys.path.insert(0, str(here.parent))
 from publish_test import publish
-print(publish('PC', exe, 'oak34guild'))
+print(publish('PC', exe, 'oak35items'))
 exe.unlink()
