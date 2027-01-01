@@ -54,17 +54,19 @@ static int camera_check(volatile float *base, uint32_t offset)
 
 #ifndef HOST_CHECK
 extern unsigned nx_heap(void **address, uint64_t bytes);
+static int heap_status;
 static int test_heap(int fresh)
 {
     const unsigned bytes = 768u*1024*1024;
     void *memory = 0;
     uint64_t limit = nx_info(6), used = nx_info(7);
     if (!fresh || !used || limit <= used || limit-used < bytes+64u*1024*1024) {
-        LOG(" FABLE-P02 HEAP SKIP ");
+        LOG(" FABLE-P03 HEAP SKIP ");
         return 0;
     }
+    heap_status=-1;
     if (nx_heap(&memory, bytes) || !memory) {
-        LOG(" FABLE-P02 HEAP FAIL ");
+        LOG(" FABLE-P03 HEAP FAIL ");
         return 1;
     }
     volatile uint32_t *p = memory;
@@ -73,8 +75,9 @@ static int test_heap(int fresh)
     for (unsigned i=0; i<bytes/4; i+=262144) bad |= p[i]!=(i^0x463032u);
     bad |= camera_check(memory,bytes-256);
     if (nx_heap(&memory,0)) bad=1;
-    if (bad) LOG(" FABLE-P02 HEAP FAIL ");
-    else LOG(" FABLE-P02 HEAP PASS ");
+    if (bad) LOG(" FABLE-P03 HEAP FAIL ");
+    else LOG(" FABLE-P03 HEAP PASS ");
+    heap_status=bad ? -1 : 1;
     return bad;
 }
 #endif
@@ -82,10 +85,11 @@ static int test_heap(int fresh)
 int diagnose(int fresh)
 {
     int failed = 0;
-    LOG("FABLE-P02 BEGIN ");
+    LOG("FABLE-P03 BEGIN ");
     volatile float cam[128];
-    if (camera_check(cam,256)) { LOG("FABLE-P02 CAMERA FAIL "); failed=1; }
-    else LOG("FABLE-P02 CAMERA PASS ");
+    int camera_bad=camera_check(cam,256);
+    if (camera_bad) { LOG("FABLE-P03 CAMERA FAIL "); failed=1; }
+    else LOG("FABLE-P03 CAMERA PASS ");
     for (unsigned dock=0; dock<2; ++dock) {
         unsigned w = widths[dock], h = w*9/16;
         FableRect full = fable_fit(w,h,1), hud = fable_fit(w,h,0);
@@ -102,15 +106,27 @@ int diagnose(int fresh)
     failed |= !fable_scene(&scene,6000,0);
     failed |= fable_scene(&scene,6000,1);
 #ifndef HOST_CHECK
-    info("FABLE-P02 memory limit bytes 0x",6);
-    info("FABLE-P02 memory used bytes 0x",7);
-    info("FABLE-P02 ASLR bytes 0x",13);
+    info("FABLE-P03 memory limit bytes 0x",6);
+    info("FABLE-P03 memory used bytes 0x",7);
+    info("FABLE-P03 ASLR bytes 0x",13);
     failed |= test_heap(fresh);
 #endif
-    if (failed) LOG("FABLE-P02 END FAIL");
-    else LOG("FABLE-P02 END PASS");
+    if (failed) LOG("FABLE-P03 END FAIL");
+    else LOG("FABLE-P03 END PASS");
 #ifndef HOST_CHECK
-    nx_wait(3000000000ULL);
+    /* Eden may truncate its file at a buffer boundary on process exit.
+       Repeat the measured result, never the allocation or camera tests. */
+    for (unsigned i=0;i<48;i++) {
+        LOG(" FABLE-P03 SUMMARY ");
+        if (camera_bad) LOG("CAMERA FAIL ");
+        else LOG("CAMERA PASS ");
+        if (heap_status>0) LOG("HEAP PASS ");
+        else if (heap_status<0) LOG("HEAP FAIL ");
+        else LOG("HEAP SKIP ");
+        if (failed) LOG("END FAIL ");
+        else LOG("END PASS ");
+        nx_wait(100000000ULL);
+    }
 #endif
     return failed;
 }

@@ -5,6 +5,7 @@ static unsigned font_draws, hud_draws, model_draws, probe_mode[256];
    acknowledgement. Bounded CPU-side records, no readbacks or file I/O. */
 typedef struct { unsigned frame,tris,format,w,h,stage,depth; } BeforePanel;
 static BeforePanel last_geometry, panel_trace[2048];
+static BeforePanel previous_item;
 static unsigned trace_count;
 static void note_geometry(const Nv2aSurface *s,const Nv2aBatch *b)
 {
@@ -42,6 +43,10 @@ static int panel_piece(const Nv2aPixelState *p)
        Never move one of those pieces to a HUD anchor by itself. */
     if (w==4 && h==4) {
         panel_parts=9;
+        if (last_geometry.frame==s_frame && last_geometry.format==12 &&
+            last_geometry.stage==33 && last_geometry.depth==GL_LEQUAL &&
+            (last_geometry.tris==144 || last_geometry.tris==188))
+            previous_item=last_geometry;
         unsigned n=__atomic_load_n(&trace_count,__ATOMIC_RELAXED);
         if (last_geometry.frame==s_frame && last_geometry.tris && n<2048 &&
             (!n || panel_trace[n-1].tris!=last_geometry.tris ||
@@ -128,7 +133,9 @@ static FontView font_begin(const Nv2aSurface *s, const Nv2aBatch *b)
     int active=map_active();
     if (sprite && (corner==1 || corner==3)) left_hits|=corner==1?1:2;
     if (corner==2 && sprite) ++map_hits;
-    if (corner==2 && !active) corner=0;
+    /* A quest card can also have a circular map and corner text. Require
+       both left HUD groups before moving any part of a wide overlay. */
+    if (!left_enabled || (corner==2 && !active)) corner=0;
     if (corner<0) {
         if (s_sh.cap[SH_SCISSOR]==1 && !r->zpass_enable) {
             if (left_enabled && sprite) saved.split=active?7:6;
@@ -203,9 +210,14 @@ static int oak_candidate(const Nv2aSurface *s, const Nv2aBatch *b)
 {
     const Nv2aRenderState *r = b->state;
     const Nv2aPixelState *p = b->pixel;
-    return b->program->index_count == 3171 && s->width == 640 && s->height == 480 &&
-        p->stage[0].tex.color == 12 && p->stage[0].tex.width == 256 &&
-        p->stage[0].tex.height == 256 && p->stage[1].tex.width == 1 &&
+    unsigned n=b->program->index_count;
+    unsigned w=p->stage[0].tex.width, h=p->stage[0].tex.height;
+    int bear=n==3171 && w==256 && h==256;
+    int repeated=(n==432 || n==564) && s_frame-previous_item.frame==1 &&
+        n==3*previous_item.tris && w==previous_item.w && h==previous_item.h &&
+        ((w==256 && h==256) || (w==64 && h==64));
+    return (bear || repeated) && s->width == 640 && s->height == 480 &&
+        p->stage[0].tex.color == 12 && p->stage[1].tex.width == 1 &&
         p->stage[1].tex.height == 1 && p->rc.stage_program == 0x21 &&
         p->rc.final0 == 0x080C000F && p->rc.final1 == 0x080C1C00 &&
         !r->blend_enable && !r->alpha_test_enable && !r->stencil_enable &&

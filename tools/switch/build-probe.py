@@ -10,7 +10,7 @@ import shutil
 src = Path(__file__).resolve().parent
 root = src.parents[1]
 tc = root/'work/toolchain'
-out = root/'work/recomp/switch/p02'
+out = root/'work/recomp/switch/p03'
 out.mkdir(parents=True, exist_ok=True)
 # Reuse only our widescreen patch. Exclude the generated game functions.
 wide = (root/'tools/windows/build-wide.py').read_text(encoding='utf8')
@@ -69,7 +69,7 @@ require(image[8:16] == b'HOMEBREW' and image[16:128] == bytes(112))
 require(struct.unpack_from('<ii',image,module+8) == (len(image)-module,len(image)+4096-module))
 struct.pack_into('<4s11I',image,16,b'NRO0',0,len(image),0,*layout,4096,0)
 image[64:96] = hashlib.sha256(image).digest()
-target = out/'Fable-P02.nro'
+target = out/'Fable-P03.nro'
 tmp = target.with_suffix('.tmp')
 tmp.write_bytes(image)
 tmp.replace(target)
@@ -77,5 +77,5 @@ print(target, len(image), hashlib.sha256(image).hexdigest())
 import sys
 sys.path.insert(0, str(src.parent))
 from publish_test import publish
-print(publish('Switch', target, 'P02'))
+print(publish('Switch', target, 'P03'))
 target.unlink()

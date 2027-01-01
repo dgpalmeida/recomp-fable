@@ -73,7 +73,7 @@ if ($PrepareOnly -and !$ReviewedOakvale) { throw 'Use -PrepareOnly with -Reviewe
 if ($ReviewedOakvale) {
     $Gpu = $true
     $ResumeOakvale = $true
-    $bankRoot = Join-Path $root 'work/ptbr/oak-v2'
+    $bankRoot = Join-Path $root 'work/ptbr/oak-v3'
     $manifest = Get-Content -Raw -LiteralPath (Join-Path $bankRoot 'manifest.json') | ConvertFrom-Json
     $buildInfo = Get-Content -Raw -LiteralPath (Join-Path $root "work/recomp/windows-mingw/$profile/build.json") | ConvertFrom-Json
     $backupExe = Join-Path $root 'Recomp/backup/PC/fibers-Fable.exe'

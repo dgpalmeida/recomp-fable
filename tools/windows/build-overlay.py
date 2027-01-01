@@ -110,5 +110,5 @@ if '--stage' in sys.argv:
     raise SystemExit(0)
 sys.path.insert(0, str(here.parent))
 from publish_test import publish
-print(publish('PC', exe, 'oak33guild'))
+print(publish('PC', exe, 'oak34guild'))
 exe.unlink()

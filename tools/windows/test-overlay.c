@@ -64,6 +64,13 @@ int main(void) {
     p.rc.stage_program=33; p.rc.final0=0x080C000F; p.rc.final1=0x080C1C00;
     prog.index_count=3171;
     assert(oak_candidate(&s,&b));
+    prog.index_count=432;
+    assert(!oak_candidate(&s,&b));
+    previous_item=(BeforePanel){s_frame-1,144,12,256,256,33,GL_LEQUAL};
+    assert(oak_candidate(&s,&b));
+    previous_item.frame--;
+    assert(!oak_candidate(&s,&b));
+    prog.index_count=3171;
     note_geometry(&s,&b);
     assert(last_geometry.tris==1057 && last_geometry.frame==s_frame);
     r.zpass_enable=1; assert(!oak_candidate(&s,&b));
@@ -90,12 +97,17 @@ int main(void) {
         font_end(&first);
     }
     ++s_frame;
+    projected=layers[0];
+    FontView quest=font_begin(&s,&b);
+    assert(!quest.split && s_sh.vp[0]==80);
+    font_end(&quest);
+    left_enabled=1;
     for(int i=0;i<5;i++) {
         projected=i<4?layers[i]:NULL;
         FontView layer=font_begin(&s,&b);
         if (i==4) {
             assert(layer.split && !hud_pass(&layer,0) && !hud_pass(&layer,1));
-            assert(hud_pass(&layer,2));
+            assert(hud_pass(&layer,7));
         }
         assert(layer.active==2 && s_sh.vp[0]==160 && s_sh.vp[1]==-16);
         assert(s_sh.vp[2]==480 && s_sh.sc[0]==460 && s_sh.sc[2]==180);
@@ -104,9 +116,9 @@ int main(void) {
     }
     sh_scissor(0,0,640,480);
     FontView mixed=font_begin(&s,&b);
-    assert(mixed.split && hud_pass(&mixed,0) && s_sh.sc[2]==300 && s_sh.sc[3]==240);
-    assert(hud_pass(&mixed,1) && s_sh.sc[1]==240 && s_sh.sc[2]==480);
-    assert(hud_pass(&mixed,2) && s_sh.sc[0]==460 && s_sh.sc[2]==180);
+    assert(mixed.split && hud_pass(&mixed,0) && s_sh.sc[2]==161 && s_sh.sc[3]==103);
+    assert(hud_pass(&mixed,6) && s_sh.sc[1]==240 && s_sh.sc[2]==480);
+    assert(hud_pass(&mixed,7) && s_sh.sc[0]==460 && s_sh.sc[2]==180);
     font_end(&mixed);
     assert(s_sh.sc[0]==0 && s_sh.sc[2]==640);
     for(int i=0;i<2;i++){
@@ -136,6 +148,7 @@ int main(void) {
     assert(!map_active());
     /* Force HUD mode and place individual slices in different corners. */
     map_enabled=1;
+    left_enabled=1;
     prog.index_count=108;
     r.blend_enable=0;
     r.depth_test_enable=1;

@@ -11,7 +11,7 @@ import zlib
 base = runpy.run_path(str(Path(__file__).with_name("Prepare-SubtitleTest.py")))
 root = base["ROOT"]
 local = root / "work/ptbr"
-out = local / "oak-v2"
+out = local / "oak-v3"
 sys.path.insert(0, str(base["FABLE_DECOMP"] / "tools"))
 from text_build import TextBank
 
@@ -26,7 +26,30 @@ def sha(data):
 
 
 def revisions():
-    result = {}
+    result = {"TEXT_QST_028_"+key: value for key,value in {
+        "ONSCREENHELP_BLOCK_HELP":"Aperte [Y] para bloquear.",
+        "ONSCREENHELP_WIELD_HELP":"Aperte [White] para sacar a vareta e [X] para golpear o boneco.",
+        "ONSCREENHELP_ATTACK_HELP":"Aperte [X] para atacar.",
+        "ONSCREENHELP_STRAFE_HELP":"Segure [Left Trigger] e mova [Left Thumbstick] para andar de lado.",
+        "WILL_INSTRUCTIONS_ZAP_10":"Segure [Right Trigger] para acessar seus poderes. Os disponíveis aparecem no canto inferior direito.",
+        "WILL_INSTRUCTIONS_ZAP_20":"Use até três poderes com [A], [B] e [X]. Para lançar Relâmpago, pressione [Right Trigger] e segure [X].",
+        "PREMELEE_INSTRUCTIONS_XP":"Caminhe até as esferas de experiência ou segure [Right Trigger] para atraí-las.",
+        "SKILL_INSTRUCTIONS_BOW_10":"Aperte [Black] para sacar o arco. Como no combate corpo a corpo, use [Left Trigger] para fixar a mira.",
+        "SKILL_INSTRUCTIONS_BOW_20":"Segure [X] para puxar a corda do arco. Solte para disparar.",
+        "WILL_INSTRUCTIONS_ZAPTEST":"Para trocar de alvo, solte parcialmente [Left Trigger] e aperte de novo.",
+        "ONSCREENHELP_BOWWIELD_HELP":"Aperte [Black] para sacar o arco.",
+        "MELEE_INSTRUCTIONS_BLOCK_10":"Segure [Y] para bloquear. Enquanto bloqueia, use [Left Thumbstick] para rolar e evitar ataques.",
+        "MELEE_INSTRUCTIONS_BLOCK_20":"Enquanto bloqueia, use [Left Thumbstick] para rolar e evitar ataques.",
+        "ONSCREEN_WILL_REPEATED_FIRST":"Fique de frente para o boneco e segure [Right Trigger] para abrir o menu de feitiços.",
+        "ONSCREENHELP_SWORD_WIELD_HELP":"Aperte [White] para sacar sua arma e [X] para atacar.",
+        "ONSCREENHELP_SKILL_DAMAGE_HELP":"Segure [X] para causar mais dano.",
+        "PREMELEE_INSTRUCTIONS_STICK_10":"Aperte [White] para equipar a vareta. Depois, use [X] para golpear o boneco como antes.",
+        "PREMELEE_INSTRUCTIONS_PUNCH_10":"Segure [Left Trigger] para mirar no boneco. Use [Left Thumbstick] para circular em volta dele. Aperte [X] para atacar.",
+        "SKILL_INSTRUCTIONS_BOW_SNIPE_10":"Pressione [Left Thumbstick] para mudar a visão. Pressione de novo para aproximar a imagem.",
+        "SKILL_INSTRUCTIONS_BOW_SNIPE_20":"Segure [X] por alguns segundos para preparar o disparo. Em vez de travar a mira, use [Left Thumbstick] para apontar.",
+        "ONSCREENHELP_FLOURISH_TRY_FIRST":"Tente um golpe especial agora. Aperte [B].",
+        "ONSCREENHELP_FLOURISH_TRY_SECOND":"Use o golpe especial. Aperte [B].",
+    }.items()}
     for file in sorted(local.glob("*-ptbr.txt")):
         for line in file.read_text(encoding="utf-8-sig").splitlines():
             if not line or line.startswith("#"):

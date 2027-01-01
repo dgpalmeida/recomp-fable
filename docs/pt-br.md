@@ -1,5 +1,9 @@
 # Português do Brasil
 
+## Guilda na oak34 — 01/01/2027
+
+O gerador agora produz `work/ptbr/oak-v3` e mantém a v2. Foram revisadas 22 instruções de controle do Xbox em QST_028, incluindo o tutorial do boneco, vareta, arco, bloqueio e magia. A revisão totaliza 269 edições manuais e 9.475 registros diferentes do original. A verificação dos 28.913 registros, a remontagem e a descompressão passaram. Falta conferir a largura e os ícones no jogo.
+
 ## Revisão local para oak17o2 · 26/12/2026
 
 O banco v2 está em `work/ptbr/oak-v2`. Para recriar na raiz, execute `work/toolchain/python/tools/python.exe tools/Review-SubtitleBank.py`. O script exige os bancos locais de Xbox e PC, o banco validado de oak10pt e as revisões locais `marcas-ptbr.txt`, `revisao-ptbr.txt` e `gui-ptbr.txt` em `work/ptbr`. As traduções e os dados do jogo ficam fora do Git.
