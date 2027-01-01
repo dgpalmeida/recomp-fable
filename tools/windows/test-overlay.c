@@ -8,6 +8,7 @@ typedef int GLint;
 #define GL_ONE_MINUS_SRC_ALPHA 0x303
 #define SH_SCISSOR 0
 static int wide;
+static unsigned s_frame=10;
 static const float *projected;
 int oak_project_bounds(float *box) {
     if (!projected) return 0;
@@ -26,7 +27,8 @@ static void sh_scissor(int x,int y,int w,int h) {
 
 int main(void) {
     assert(hud_corner((float[]){50,40,135,74})==1);
-    assert(hud_corner((float[]){454,35,603,179})==0);
+    assert(hud_corner((float[]){454,35,603,179})==2);
+    assert(hud_corner((float[]){392,-20,652,240})==2);
     assert(hud_corner((float[]){72,368,191,452})==3);
     assert(hud_corner((float[]){493,371,588,451})==4);
     assert(!hud_corner((float[]){400,404,438,430}));
@@ -78,14 +80,34 @@ int main(void) {
     const float layers[][4]={{410,12,640,240},{454,35,603,179},
                              {490,100,496,106},{564,32,592,60}};
     sh_scissor(400,0,240,240);
+    for(int i=0;i<4;i++) {
+        projected=layers[i];
+        FontView first=font_begin(&s,&b);
+        assert(s_sh.vp[0]==80);
+        font_end(&first);
+    }
+    ++s_frame;
     for(int i=0;i<5;i++) {
         projected=i<4?layers[i]:NULL;
         FontView layer=font_begin(&s,&b);
-        assert(layer.active==2 && s_sh.vp[0]==80 && s_sh.vp[1]==0);
-        assert(s_sh.vp[2]==480 && s_sh.sc[0]==380 && s_sh.sc[2]==180);
+        if (i==4) {
+            assert(layer.split && !hud_pass(&layer,0) && !hud_pass(&layer,1));
+            assert(hud_pass(&layer,2));
+        }
+        assert(layer.active==2 && s_sh.vp[0]==160 && s_sh.vp[1]==-16);
+        assert(s_sh.vp[2]==480 && s_sh.sc[0]==460 && s_sh.sc[2]==180);
         font_end(&layer);
         assert(s_sh.vp[0]==0 && s_sh.sc[0]==400 && s_sh.sc[2]==240);
     }
+    sh_scissor(0,0,640,480);
+    FontView mixed=font_begin(&s,&b);
+    assert(mixed.split && hud_pass(&mixed,0) && s_sh.sc[2]==300 && s_sh.sc[3]==240);
+    assert(hud_pass(&mixed,1) && s_sh.sc[1]==240 && s_sh.sc[2]==480);
+    assert(hud_pass(&mixed,2) && s_sh.sc[0]==460 && s_sh.sc[2]==180);
+    font_end(&mixed);
+    assert(s_sh.sc[0]==0 && s_sh.sc[2]==640);
+    s_frame+=2;
+    assert(!map_active());
     projected=(float[]){493,371,588,451};
     FontView bottom=font_begin(&s,&b);
     assert(s_sh.vp[0]==160 && s_sh.vp[1]==16);

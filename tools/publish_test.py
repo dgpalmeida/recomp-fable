@@ -73,7 +73,7 @@ def publish(platform, source, version, root=ROOT):
         for dest in (current, previous):
             if dest.exists() and launcher.exists():
                 replace_verified(launcher, dest.parent/launcher.name, digest(launcher))
-    elif version == 'P01':
+    elif version in ('P01', 'P02'):
         launcher = root/'tools/switch/Resultado.cmd'
         if launcher.exists():
             replace_verified(launcher, current.parent/launcher.name, digest(launcher))

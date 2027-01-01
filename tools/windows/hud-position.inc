@@ -10,7 +10,7 @@ int oak_project_bounds(float *box)
         unsigned i=count==1 ? 0 : k*(n-1)/(count-1);
         if (!transform_vertex(s_gpu.idx[i], &v)) return 0;
         float x=v.pos[0], y=v.pos[1];
-        if (!(x>=-4 && x<=644 && y>=-4 && y<=484)) return 0;
+        if (!(x>=-128 && x<=768 && y>=-128 && y<=608)) return 0;
         if (!k || x<box[0]) box[0]=x;
         if (!k || y<box[1]) box[1]=y;
         if (!k || x>box[2]) box[2]=x;

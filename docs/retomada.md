@@ -1,5 +1,9 @@
 # Retomada do Recomp Fable
 
+**01/01/2027 · oak31map e oak32map** · Doug confirmou a exibição da ursinha na oak31 e apontou que o minimapa ficou muito para dentro. A oak32 mantém a passagem de profundidade do item. No canto superior direito, aceita molduras com margem transparente e separa por recorte os desenhos sem posição conhecida. O deslocamento depende de pelo menos três desenhos de interface no canto no quadro anterior. Verificar o conjunto em movimento, a troca para diálogo, a volta ao jogo e a ausência de cortes no tutorial. O teste sintético de camadas e o teste de apresentação D3D11 passaram. Aguardando validação visual da oak32. Não extrapolar a confirmação da ursinha para outros itens.
+
+**Eden** · [P02](switch.md) gerado como diagnóstico de câmera e memória. Sem vídeo, áudio, menus ou campanha.
+
 **29/12/2026 · oak31map pronta, aguardando teste** · A captura da oak30 mostrou o mapa à direita da moldura. A oak31 mantém as camadas do minimapa na posição da oak29 e preserva as outras três âncoras e o filtro da oak30. Conferir aros, bússola e pontos durante a rotação. A oak30 atingiu o limite de 600 s sem gravar item-samples.csv. O teste do ursinho continua pendente.
 
 **29/12/2026** · [P01 executado no Eden, oak29hud medida e oak30edges preparada](oak28-p01.md). Abrir a versão atual por Recomp/testes/PC/Jogar.cmd. Preservar apenas um backup por plataforma. Não confundir a execução do diagnóstico com a inicialização do jogo no Switch.

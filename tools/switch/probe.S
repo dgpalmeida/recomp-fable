@@ -9,6 +9,11 @@ _start:
 boot:
     stp x29,x30,[sp,#-16]!
     mov x29,sp
+    // A loader may already own the heap. Only test a fresh direct process.
+    cmp x0,#0
+    cset w0,eq
+    cmn x1,#1
+    csel w0,wzr,w0,eq
     bl diagnose
     ldp x29,x30,[sp],#16
     cbz x30,exit_process
@@ -34,6 +39,14 @@ nx_info:
 .global nx_wait
 nx_wait:
     svc #0xb
+    ret
+
+.global nx_heap
+nx_heap:
+    str x0,[sp,#-16]!
+    svc #1
+    ldr x2,[sp],#16
+    str x1,[x2]
     ret
 
 .section .rodata.module,"a"

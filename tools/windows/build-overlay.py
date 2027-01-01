@@ -1,10 +1,11 @@
-"""Oak31 grouped minimap, filtered output and item-local depth prepass."""
+"""Oak32 grouped upper-right HUD and item-local depth prepass."""
 import hashlib
 import json
 from pathlib import Path
 from parent_build import parent_sha
 import runpy
 import subprocess
+import sys
 
 here = Path(__file__).resolve().parent
 cfg = runpy.run_path(str(here/'build-fibers.py'))
@@ -26,7 +27,11 @@ gl = (depth/'nv2a_gl.c').read_text(encoding='utf8')
 anchor = 'static void gl_draw(const Nv2aSurface *s, const Nv2aBatch *b)'
 gl = patch(gl, anchor, (here/'overlay.inc').read_text() + '\n' + anchor)
 anchor = '    glDrawArrays(prim_setup(b, p, t.rt ? t.sc : 1.0f), (GLint)first, (GLsizei)b->count);'
-gl = patch(gl, anchor, '    FontView font = font_begin(s,b);\n'+anchor+'\n    font_end(&font);')
+gl = patch(gl, anchor, '''    FontView font = font_begin(s,b);
+    GLenum prim=prim_setup(b,p,t.rt ? t.sc : 1.0f);
+    for (int pass=0;pass<(font.split?3:1);++pass)
+        if (hud_pass(&font,pass)) glDrawArrays(prim,(GLint)first,(GLsizei)b->count);
+    font_end(&font);''')
 start = gl.index('    int measuring = !query')
 end = gl.index('    if (!pb->raw)', start)
 gl = gl[:start] + '''    FontView font = font_begin(s,b);
@@ -47,7 +52,8 @@ gl = gl[:start] + '''    FontView font = font_begin(s,b);
     }
     int measuring = !query && !rs->zpass_enable && item_begin(s,b,clamp_z);
     if (measuring) probe_mode[__atomic_load_n(&item_count,__ATOMIC_RELAXED)] = item ? 4 : 0;
-    glDrawElements(prim,pb->index_count,GL_UNSIGNED_SHORT,(const void *)ioff);
+    for (int pass=0;pass<(font.split?3:1);++pass)
+        if (hud_pass(&font,pass)) glDrawElements(prim,pb->index_count,GL_UNSIGNED_SHORT,(const void *)ioff);
     if (measuring) { glEndQuery(GL_SAMPLES_PASSED); item_pending = 1; }
     font_end(&font);
 ''' + gl[end:]
@@ -57,6 +63,7 @@ gl = patch(gl, 'v->cull, v->low, v->high);', 'v->cull, v->low, v->high, probe_mo
 gl = patch(gl, 'void oak_save_samples(void)\n{', r'''void oak_save_samples(void)
 {
     for (int k=0;k<4;k++) fprintf(stderr,"[overlay] corner%d=%u\n", k+1,__atomic_load_n(&anchors[k],__ATOMIC_RELAXED));
+    fprintf(stderr,"[overlay] split=%u\n",__atomic_load_n(&split_count,__ATOMIC_RELAXED));
     fprintf(stderr,"[overlay] hud=%u\n",__atomic_load_n(&hud_draws,__ATOMIC_RELAXED));
     fprintf(stderr,"[overlay] font=%u model=%u\n", __atomic_load_n(&font_draws,__ATOMIC_RELAXED),
             __atomic_load_n(&model_draws,__ATOMIC_RELAXED));''')
@@ -96,8 +103,9 @@ tmp.replace(exe)
 info = dict(exe=digest(exe), base=parent['exe'], generator=parent['generator'], aspect='16:9')
 (out/'build.json').write_text(json.dumps(info, indent=2))
 print(info)
-import sys
+if '--stage' in sys.argv:
+    raise SystemExit(0)
 sys.path.insert(0, str(here.parent))
 from publish_test import publish
-print(publish('PC', exe, 'oak31map'))
+print(publish('PC', exe, 'oak32map'))
 exe.unlink()

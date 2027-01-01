@@ -23,10 +23,69 @@ static void info(const char *name, unsigned id)
 
 static volatile unsigned widths[] = {1280,1920};
 
-int diagnose(void)
+static volatile unsigned ready;
+void fable_camera_ready(void) { ++ready; }
+
+static void project(volatile float *base, uint32_t ebx)
+{
+#define MEMF(at) base[(at)/4]
+#include "camera.inc"
+#undef MEMF
+}
+
+static int camera_check(volatile float *base, uint32_t offset)
+{
+    volatile float *cam = base + offset/4;
+    ready = 0;
+    cam[0xb0/4] = 640;
+    cam[0xb4/4] = 480;
+    cam[0xd0/4] = 4.f/3.f;
+    cam[0xd4/4] = 2;
+    cam[0xd8/4] = 5;
+    project(base, offset);
+    project(base, offset);
+    if (ready != 1 || cam[0xd0/4] != 16.f/9.f ||
+        cam[0xd4/4] != 1.5f || cam[0xd8/4] != 5) return 1;
+    cam[0xb0/4] = 256;
+    cam[0xd0/4] = 4.f/3.f;
+    project(base, offset);
+    return ready != 1 || cam[0xd4/4] != 1.5f;
+}
+
+#ifndef HOST_CHECK
+extern unsigned nx_heap(void **address, uint64_t bytes);
+static int test_heap(int fresh)
+{
+    const unsigned bytes = 768u*1024*1024;
+    void *memory = 0;
+    uint64_t limit = nx_info(6), used = nx_info(7);
+    if (!fresh || !used || limit <= used || limit-used < bytes+64u*1024*1024) {
+        LOG(" FABLE-P02 HEAP SKIP ");
+        return 0;
+    }
+    if (nx_heap(&memory, bytes) || !memory) {
+        LOG(" FABLE-P02 HEAP FAIL ");
+        return 1;
+    }
+    volatile uint32_t *p = memory;
+    int bad = 0;
+    for (unsigned i=0; i<bytes/4; i+=262144) p[i]=i^0x463032u;
+    for (unsigned i=0; i<bytes/4; i+=262144) bad |= p[i]!=(i^0x463032u);
+    bad |= camera_check(memory,bytes-256);
+    if (nx_heap(&memory,0)) bad=1;
+    if (bad) LOG(" FABLE-P02 HEAP FAIL ");
+    else LOG(" FABLE-P02 HEAP PASS ");
+    return bad;
+}
+#endif
+
+int diagnose(int fresh)
 {
     int failed = 0;
-    LOG("FABLE-P01 BEGIN");
+    LOG("FABLE-P02 BEGIN ");
+    volatile float cam[128];
+    if (camera_check(cam,256)) { LOG("FABLE-P02 CAMERA FAIL "); failed=1; }
+    else LOG("FABLE-P02 CAMERA PASS ");
     for (unsigned dock=0; dock<2; ++dock) {
         unsigned w = widths[dock], h = w*9/16;
         FableRect full = fable_fit(w,h,1), hud = fable_fit(w,h,0);
@@ -43,12 +102,13 @@ int diagnose(void)
     failed |= !fable_scene(&scene,6000,0);
     failed |= fable_scene(&scene,6000,1);
 #ifndef HOST_CHECK
-    info("FABLE-P01 memory limit bytes 0x",6);
-    info("FABLE-P01 memory used bytes 0x",7);
-    info("FABLE-P01 ASLR bytes 0x",13);
+    info("FABLE-P02 memory limit bytes 0x",6);
+    info("FABLE-P02 memory used bytes 0x",7);
+    info("FABLE-P02 ASLR bytes 0x",13);
+    failed |= test_heap(fresh);
 #endif
-    if (failed) LOG("FABLE-P01 DISPLAY FAIL");
-    else LOG("FABLE-P01 DISPLAY PASS");
+    if (failed) LOG("FABLE-P02 END FAIL");
+    else LOG("FABLE-P02 END PASS");
 #ifndef HOST_CHECK
     nx_wait(3000000000ULL);
 #endif
@@ -56,5 +116,5 @@ int diagnose(void)
 }
 
 #ifdef HOST_CHECK
-int main(void) { return diagnose(); }
+int main(void) { return diagnose(0); }
 #endif

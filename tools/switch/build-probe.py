@@ -10,8 +10,13 @@ import shutil
 src = Path(__file__).resolve().parent
 root = src.parents[1]
 tc = root/'work/toolchain'
-out = root/'work/recomp/switch/p01'
+out = root/'work/recomp/switch/p02'
 out.mkdir(parents=True, exist_ok=True)
+# Reuse only our widescreen patch. Exclude the generated game functions.
+wide = (root/'tools/windows/build-wide.py').read_text(encoding='utf8')
+start = wide.index('    if (MEMF(ebx + 0xB0) == 640.0f')
+formula = wide[start:wide.index('\n    }', start)+6]
+(out/'camera.inc').write_text(formula+'\n', encoding='ascii')
 llvm = tc/'clang+llvm-22.1.8-x86_64-pc-windows-msvc'
 clang = llvm/'bin/clang.exe'
 link = tc/'switch-llvm/ld.lld.exe'
@@ -32,9 +37,9 @@ if not link.exists():
                 temp.replace(link)
                 break
 spec = root/'work/recomp/windows-mingw/link-no-default-manifest.specs'
-run(gcc,'-specs='+str(spec),'-std=c11','-O2','-DHOST_CHECK',src/'probe.c','-o','host.exe')
+run(gcc,'-specs='+str(spec),'-std=c11','-O2','-DHOST_CHECK','-I.',src/'probe.c','-o','host.exe')
 run(out/'host.exe')
-flags = ['--target=aarch64-none-elf','-mcpu=cortex-a57','-mgeneral-regs-only',
+flags = ['--target=aarch64-none-elf','-mcpu=cortex-a57','-I.',
          '-ffreestanding','-fpie','-fno-stack-protector','-O2','-c']
 run(clang,*flags,src/'probe.S','-o','start.o')
 run(clang,*flags,src/'probe.c','-o','probe.o')
@@ -64,7 +69,7 @@ require(image[8:16] == b'HOMEBREW' and image[16:128] == bytes(112))
 require(struct.unpack_from('<ii',image,module+8) == (len(image)-module,len(image)+4096-module))
 struct.pack_into('<4s11I',image,16,b'NRO0',0,len(image),0,*layout,4096,0)
 image[64:96] = hashlib.sha256(image).digest()
-target = out/'Fable-P01.nro'
+target = out/'Fable-P02.nro'
 tmp = target.with_suffix('.tmp')
 tmp.write_bytes(image)
 tmp.replace(target)
@@ -72,5 +77,5 @@ print(target, len(image), hashlib.sha256(image).hexdigest())
 import sys
 sys.path.insert(0, str(src.parent))
 from publish_test import publish
-print(publish('Switch', target, 'P01'))
+print(publish('Switch', target, 'P02'))
 target.unlink()

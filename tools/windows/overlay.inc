@@ -1,16 +1,28 @@
 /* Oakvale 16:9 trial. Use the source frame classification on the GL thread. */
 extern int oak_wide_source(void);
 static unsigned font_draws, hud_draws, model_draws, probe_mode[256];
-typedef struct { GLint vp[4], sc[4]; int active; } FontView;
+typedef struct { GLint vp[4], sc[4]; int active, split; } FontView;
 
 static int font_x(int x, int width) { return (width + 6*x + 4)/8; }
 extern int oak_project_bounds(float *box);
 static unsigned anchors[4];
+static unsigned map_frame, map_hits, split_count;
+static int map_enabled;
+static int map_active(void)
+{
+    if (map_frame != s_frame) {
+        map_enabled = s_frame-map_frame == 1 && map_hits >= 3;
+        map_frame = s_frame;
+        map_hits = 0;
+    }
+    return map_enabled;
+}
 static int hud_corner(const float *b)
 {
-    /* The minimap ring can span several regions or have no projected box.
-       Keep the entire upper right on the common oak29 transform, including
-       the small markers that could otherwise move independently. */
+    /* Permit transparent padding beyond the screen. Position the ring by
+       its centre, not the leftmost vertex of the padded sprite. */
+    if (b[0]+b[2]>=860 && b[1]+b[3]<=442 && b[2]-b[0]<=320 &&
+        b[3]-b[1]<=320 && b[0]>=340 && b[3]<=280) return 2;
     if (b[2] <= 214 && b[3] <= 103) return 1;
     if (b[2] <= 214 && b[1] >= 350) return 3;
     if (b[0] >= 450 && b[1] >= 350) return 4;
@@ -20,11 +32,11 @@ static int hud_corner(const float *b)
 static int hud_anchor(const Nv2aBatch *b)
 {
     float box[4]={0};
-    if (b->program) return oak_project_bounds(box) ? hud_corner(box) : 0;
-    if (!b->full || !b->count || b->count>768) return 0;
+    if (b->program) return oak_project_bounds(box) ? hud_corner(box) : -1;
+    if (!b->full || !b->count || b->count>768) return -1;
     for (unsigned i=0; i<b->count; ++i) {
         float x=b->full[i].pos[0], y=b->full[i].pos[1];
-        if (!(x>=-4 && x<=644 && y>=-4 && y<=484)) return 0;
+        if (!(x>=-128 && x<=768 && y>=-128 && y<=608)) return -1;
         if (!i || x<box[0]) box[0]=x;
         if (!i || y<box[1]) box[1]=y;
         if (!i || x>box[2]) box[2]=x;
@@ -56,6 +68,14 @@ static FontView font_begin(const Nv2aSurface *s, const Nv2aBatch *b)
     int w = saved.vp[2], x = saved.sc[0];
     saved.active = 1;
     int corner=hud_anchor(b);
+    int active=map_active();
+    if (corner==2 && sprite) ++map_hits;
+    if (corner==2 && !active) corner=0;
+    if (corner<0) {
+        saved.split=active && s_sh.cap[SH_SCISSOR]==1 && !r->zpass_enable;
+        if (saved.split) __atomic_fetch_add(&split_count,1,__ATOMIC_RELAXED);
+        corner=0;
+    }
     int dx=corner ? (corner%2 ? -1 : 1)*w/8 : 0;
     int dy=corner ? (corner<=2 ? -1 : 1)*saved.vp[3]/30 : 0;
     if (corner) __atomic_fetch_add(&anchors[corner-1],1,__ATOMIC_RELAXED);
@@ -66,6 +86,27 @@ static FontView font_begin(const Nv2aSurface *s, const Nv2aBatch *b)
     }
     __atomic_fetch_add(text ? &font_draws : &hud_draws, 1, __ATOMIC_RELAXED);
     return saved;
+}
+
+/* Unprojectable batches may mix the frame and other controls. Clip them
+   into disjoint source rectangles, only moving the upper-right rectangle. */
+static int hud_pass(const FontView *v,int pass)
+{
+    if (!v->split) return !pass;
+    int w=v->vp[2], h=v->vp[3];
+    int l=v->sc[0], t=v->sc[1], r=l+v->sc[2], b=t+v->sc[3];
+    int x=w*5/8, y=h/2, dx=0, dy=0;
+    if (pass==0) { if (b>y) b=y; if (r>x) r=x; }
+    if (pass==1) { if (t<y) t=y; }
+    if (pass==2) {
+        if (l<x) l=x;
+        if (b>y) b=y;
+        dx=w/8; dy=-h/30;
+    }
+    if (l>=r || t>=b) return 0;
+    sh_viewport(v->vp[0]+w/8+dx,v->vp[1]+dy,w*3/4,h);
+    sh_scissor(font_x(l,w)+dx,t+dy,font_x(r,w)-font_x(l,w),b-t);
+    return 1;
 }
 
 static void font_end(const FontView *v)

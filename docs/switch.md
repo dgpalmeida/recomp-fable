@@ -10,7 +10,9 @@ Objetivo de uso após a primeira instalação no SD: gerar localmente um execut�
 
 ## Disponível agora
 
-Em 29/12/2026, o [diagnóstico P01](oak28-p01.md) executou no Eden com saída pelo log. O executável de teste fica em `Recomp/testes/Switch`. A execução da campanha ainda depende do port do runtime.
+Em 01/01/2027, o diagnóstico P02 substituiu o [P01](oak28-p01.md) em `Recomp/testes/Switch/Fable.nro`. O P01 executou no Eden e ficou em `Recomp/backup/Switch`. O P02 usa a fórmula de câmera do Windows sobre dados sintéticos e testa os perfis portátil e TV. Na entrada direta de um processo novo com memória suficiente, tenta reservar 768 MiB, verificar uma palavra a cada MiB, testar a câmera no último bloco e liberar a região. Isso não valida o mapeamento de endereços espelhados nem mede o uso do jogo.
+
+Para reproduzir, executar `tools/switch/build-probe.py` com o Python portátil, abrir o NRO diretamente no Eden e consultar `Resultado.cmd` na pasta do teste após o encerramento. A tela fica escura por cerca de três segundos. O leitor distingue PASS, FAIL e SKIP na última execução P02 gravada. A lógica portátil passou no Windows e o ELF ARM64 não possui relocações pendentes. A execução do P02 no Eden ainda precisa de validação. O programa não contém o jogo. A campanha depende do port do runtime.
 
 O verificador [doctor.py](../tools/switch/doctor.py) usa a biblioteca padrão de Python 3.10 ou superior. Só lê os arquivos. Os exemplos usam o Python portátil do ambiente de desenvolvimento. Em outras máquinas, substituir o caminho pelo Python instalado.
 
