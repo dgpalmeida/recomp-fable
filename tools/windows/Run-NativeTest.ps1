@@ -18,6 +18,7 @@ param(
     [switch]$DepthBuild,
     [switch]$WideBuild,
     [switch]$OverlayBuild,
+    [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$SaveSource,
     [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$ShaderCatalog,
     [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$ShaderSeed,
     [switch]$Timeline,
@@ -34,6 +35,8 @@ if ($active) {
 }
 $catalogData = $null
 if ($OverlayBuild) { $WideBuild = $true }
+if ($SaveSource -and (!$OverlayBuild -or $SaveSource -eq $Variant)) { throw 'Use a separate overlay session for a save copy.' }
+if ($SaveSource -and !(Test-Path -LiteralPath (Join-Path $runs "$SaveSource/exit.txt"))) { throw 'Close the source session before copying saves.' }
 if ($WideBuild -and $DepthBuild) { throw 'Select -WideBuild or -DepthBuild.' }
 if ($WideBuild) { $DepthBuild = $true }
 if ($DepthBuild -and $PreviewProbe) { throw 'Select one build.' }
@@ -83,6 +86,7 @@ if ($ReviewedOakvale) {
     $marker = Join-Path $dir 'prepared.json'
     if (!$PrepareOnly -and (Test-Path -LiteralPath $dir)) {
         $prepared = Get-Content -Raw -LiteralPath $marker | ConvertFrom-Json
+        if ([string]$prepared.saveSource -ne [string]$SaveSource) { throw 'Prepared save source differs.' }
         $recordedSeed = if ($prepared.shaderSeed) { $prepared.shaderSeed } else { $defaultSeed }
         if ($ShaderSeed -and $ShaderSeed -ne $recordedSeed) { throw 'Prepared shader seed differs.' }
         if ($ShaderCatalog -and $recordedSeed -ne $shaderRun) { throw 'Prepared catalog differs.' }
@@ -131,7 +135,16 @@ if (!$ReviewedOakvale -or $PrepareOnly -or !(Test-Path -LiteralPath $dir)) {
     $data = Join-Path $root 'work/xemu/jogo4/Fable-Europe-data'
     $game = Join-Path $dir 'game'
     if ($ReviewedOakvale) {
-        Copy-Item -LiteralPath (Join-Path $runs 'oak10pt/saves/UDATA') -Destination $saves.FullName -Recurse
+        $seedSave = if ($SaveSource) { $SaveSource } else { 'oak10pt' }
+        Copy-Item -LiteralPath (Join-Path $runs "$seedSave/saves/UDATA") -Destination $saves.FullName -Recurse
+        if ($SaveSource) {
+            $quick = Join-Path $runs "$seedSave/saves/Cache/4d5300d1/Saves"
+            if (Test-Path -LiteralPath $quick) {
+                $quickCopy = Join-Path $saves.FullName 'Cache/4d5300d1/Saves'
+                New-Item -ItemType Directory -Path $quickCopy -Force | Out-Null
+                Get-ChildItem -LiteralPath $quick | Copy-Item -Destination $quickCopy -Force -Recurse
+            }
+        }
         if ($ShaderCatalog) {
             Copy-Item -LiteralPath (Join-Path $catalogRoot 'shadercache') -Destination $saves.FullName -Recurse
             Copy-Item -LiteralPath (Join-Path $catalogRoot 'shader-order.txt') -Destination $dir
@@ -211,7 +224,7 @@ if ($ReviewedOakvale) {
     $env:RECOMP_PAD_SCRIPT = $null
     $env:RECOMP_FB_DUMP = $null
     if (!$PSBoundParameters.ContainsKey('Seconds')) { $Seconds = 300 }
-    @{ reportMs=$reportMs; mode=$mode; exe=$buildInfo.exe; shaderSeed=$shaderRun; shaders=$count; files=$expectedFiles } | ConvertTo-Json | Set-Content -LiteralPath $marker -Encoding ascii
+    @{ reportMs=$reportMs; mode=$mode; exe=$buildInfo.exe; shaderSeed=$shaderRun; shaders=$count; files=$expectedFiles; saveSource=$SaveSource } | ConvertTo-Json | Set-Content -LiteralPath $marker -Encoding ascii
 }
 $env:PATH = (Join-Path $root 'work/toolchain/mingw-gcc-15.3.0/mingw64/bin') + ';' + $env:PATH
 $env:RECOMP_PB_EXEC = '1'

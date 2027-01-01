@@ -37,6 +37,7 @@ end = gl.index('    if (!pb->raw)', start)
 gl = gl[:start] + '''    FontView font = font_begin(s,b);
     GLenum prim = prim_setup(b, p, t.rt ? t.sc : 1.0f);
     int item = !query && oak_candidate(s,b);
+    note_geometry(s,b);
     if (item && s_sh.cap[SH_DEPTH] == 1 && s_sh.depth_mask == 1) {
         /* Seed far depth only inside the actual silhouette. The colour pass
            still depth-tests the object's own triangles in their normal order. */
@@ -63,6 +64,8 @@ gl = patch(gl, 'v->cull, v->low, v->high);', 'v->cull, v->low, v->high, probe_mo
 gl = patch(gl, 'void oak_save_samples(void)\n{', r'''void oak_save_samples(void)
 {
     for (int k=0;k<4;k++) fprintf(stderr,"[overlay] corner%d=%u\n", k+1,__atomic_load_n(&anchors[k],__ATOMIC_RELAXED));
+    save_panels();
+    fprintf(stderr,"[overlay] panels=%u\n",__atomic_load_n(&panel_count,__ATOMIC_RELAXED));
     fprintf(stderr,"[overlay] split=%u\n",__atomic_load_n(&split_count,__ATOMIC_RELAXED));
     fprintf(stderr,"[overlay] hud=%u\n",__atomic_load_n(&hud_draws,__ATOMIC_RELAXED));
     fprintf(stderr,"[overlay] font=%u model=%u\n", __atomic_load_n(&font_draws,__ATOMIC_RELAXED),

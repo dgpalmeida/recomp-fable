@@ -63,6 +63,8 @@ int main(void) {
     p.rc.stage_program=33; p.rc.final0=0x080C000F; p.rc.final1=0x080C1C00;
     prog.index_count=3171;
     assert(oak_candidate(&s,&b));
+    note_geometry(&s,&b);
+    assert(last_geometry.tris==1057 && last_geometry.frame==s_frame);
     r.zpass_enable=1; assert(!oak_candidate(&s,&b));
     r.zpass_enable=0; prog.index_count-=3; assert(!oak_candidate(&s,&b));
     r.depth_test_enable=r.depth_write=0;
@@ -108,6 +110,28 @@ int main(void) {
     assert(s_sh.sc[0]==0 && s_sh.sc[2]==640);
     s_frame+=2;
     assert(!map_active());
+    /* Force HUD mode and place individual slices in different corners. */
+    map_enabled=1;
+    prog.index_count=108;
+    r.blend_enable=0;
+    r.depth_test_enable=1;
+    note_geometry(&s,&b);
+    r.blend_enable=1;
+    r.depth_test_enable=0;
+    static const int tiles[][2]={{4,4},{32,32},{32,32},{8,32},{8,32},
+                                 {32,8},{32,8},{32,32},{32,32}};
+    static const float bounds[][4]={{40,30,64,54},{540,40,564,64},
+                                    {42,380,66,404},{540,380,564,404}};
+    for(int i=0;i<9;i++){
+        projected=bounds[i%4];
+        p.stage[0].tex.width=tiles[i][0];
+        p.stage[0].tex.height=tiles[i][1];
+        FontView panel=font_begin(&s,&b);
+        assert(panel.active && !panel.split && s_sh.vp[0]==80 && s_sh.vp[1]==0);
+        font_end(&panel);
+    }
+    assert(panel_count==9 && !panel_parts);
+    assert(trace_count==1 && panel_trace[0].tris==36 && panel_trace[0].frame==s_frame);
     projected=(float[]){493,371,588,451};
     FontView bottom=font_begin(&s,&b);
     assert(s_sh.vp[0]==160 && s_sh.vp[1]==16);
@@ -115,5 +139,5 @@ int main(void) {
     projected=NULL;
     r.depth_test_enable=1; assert(!font_begin(&s,&b).active);
     r.depth_test_enable=0; wide=0; assert(!font_begin(&s,&b).active);
-    puts("PASS minimap group, lower HUD, clip restore, 4:3, model, guest query guard");
+    puts("PASS minimap, nine panel pieces, short item trace, lower HUD, clip restore, 4:3, model, guest query guard");
 }

@@ -1,5 +1,9 @@
 # Retomada do Recomp Fable
 
+**01/01/2027 · Guilda** · Na oak31, a ursinha teve 78 consultas com amostras visíveis de 1.573 a 32.822. Em outro instante, no quadro 9230, um lote de 188 triângulos teve uma consulta com zero amostras. Não há identificação segura dos chocolates. A sessão incluiu diálogos, vídeos pulados e entrada na Guilda, com 28,97 FPS em 435,415 s, p99 de produção de 59,53 ms e máximo de 3.030,34 ms. O registro da janela indica fechamento e o código de saída é desconhecido.
+
+Relatos pendentes de confirmação na oak32 incluem retângulo cinza partido nas confirmações e borda vermelha fixa nos quatro lados na Guilda. A oak32 mantém as nove peças candidatas do painel na mesma transformação e registra em before-panel.csv a geometria opaca recente antes do preenchimento. Usar -SaveSource com a sessão anterior encerrada em uma variante nova para copiar UDATA e saves rápidos sem escrever na origem. Uma cópia para o teste da Guilda foi preparada e conferida por SHA-256. Para investigar a borda, comparar uma captura F8 do framebuffer com a imagem da janela no mesmo instante. O jogo grava a captura ao fechar pelo X.
+
 **01/01/2027 · oak31map e oak32map** · Doug confirmou a exibição da ursinha na oak31 e apontou que o minimapa ficou muito para dentro. A oak32 mantém a passagem de profundidade do item. No canto superior direito, aceita molduras com margem transparente e separa por recorte os desenhos sem posição conhecida. O deslocamento depende de pelo menos três desenhos de interface no canto no quadro anterior. Verificar o conjunto em movimento, a troca para diálogo, a volta ao jogo e a ausência de cortes no tutorial. O teste sintético de camadas e o teste de apresentação D3D11 passaram. Aguardando validação visual da oak32. Não extrapolar a confirmação da ursinha para outros itens.
 
 **Eden** · [P02](switch.md) gerado como diagnóstico de câmera e memória. Sem vídeo, áudio, menus ou campanha.

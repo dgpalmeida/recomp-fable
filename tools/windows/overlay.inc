@@ -1,12 +1,62 @@
 /* Oakvale 16:9 trial. Use the source frame classification on the GL thread. */
 extern int oak_wide_source(void);
 static unsigned font_draws, hud_draws, model_draws, probe_mode[256];
+/* Record the last opaque geometry before a panel, even on a one-frame
+   acknowledgement. Bounded CPU-side records, no readbacks or file I/O. */
+typedef struct { unsigned frame,tris,format,w,h,stage,depth; } BeforePanel;
+static BeforePanel last_geometry, panel_trace[2048];
+static unsigned trace_count;
+static void note_geometry(const Nv2aSurface *s,const Nv2aBatch *b)
+{
+    if (s->width!=640 || s->height!=480 || b->state->blend_enable ||
+        !b->state->depth_test_enable || b->program->index_count<30) return;
+    const Nv2aPixelState *p=b->pixel;
+    last_geometry=(BeforePanel){s_frame,b->program->index_count/3,p->stage[0].tex.color,
+        p->stage[0].tex.width,p->stage[0].tex.height,p->rc.stage_program,b->state->depth_func};
+}
+static void save_panels(void)
+{
+    unsigned n=__atomic_load_n(&trace_count,__ATOMIC_ACQUIRE);
+    FILE *f=fopen("before-panel.csv","w");
+    if (!f) return;
+    fprintf(f,"frame,tris,format,width,height,stage,depth\n");
+    for(unsigned i=0;i<n;i++){
+        const BeforePanel *v=&panel_trace[i];
+        fprintf(f,"%u,%u,%u,%u,%u,%u,%u\n",v->frame,v->tris,v->format,v->w,v->h,v->stage,v->depth);
+    }
+    fclose(f);
+}
 typedef struct { GLint vp[4], sc[4]; int active, split; } FontView;
 
 static int font_x(int x, int width) { return (width + 6*x + 4)/8; }
 extern int oak_project_bounds(float *box);
 static unsigned anchors[4];
 static unsigned map_frame, map_hits, split_count;
+static unsigned panel_count, panel_frame, panel_parts;
+static int panel_piece(const Nv2aPixelState *p)
+{
+    unsigned w=p->stage[0].tex.width,h=p->stage[0].tex.height;
+    if (panel_frame!=s_frame) { panel_frame=s_frame; panel_parts=0; }
+    if (p->stage[0].tex.color!=14) return 0;
+    /* A confirmation panel uses a tiled fill, four edges and four corners.
+       Never move one of those pieces to a HUD anchor by itself. */
+    if (w==4 && h==4) {
+        panel_parts=9;
+        unsigned n=__atomic_load_n(&trace_count,__ATOMIC_RELAXED);
+        if (last_geometry.frame==s_frame && last_geometry.tris && n<2048 &&
+            (!n || panel_trace[n-1].tris!=last_geometry.tris ||
+             panel_trace[n-1].format!=last_geometry.format || s_frame-panel_trace[n-1].frame>=30)){
+            panel_trace[n]=last_geometry;
+            __atomic_store_n(&trace_count,n+1,__ATOMIC_RELEASE);
+        }
+    }
+    else if ((w==8 && h==32) || (w==32 && h==8)) {
+        if (!panel_parts) panel_parts=8;
+    } else if (!(w==32 && h==32 && panel_parts)) return 0;
+    --panel_parts;
+    __atomic_fetch_add(&panel_count,1,__ATOMIC_RELAXED);
+    return 1;
+}
 static int map_enabled;
 static int map_active(void)
 {
@@ -67,7 +117,7 @@ static FontView font_begin(const Nv2aSurface *s, const Nv2aBatch *b)
     memcpy(saved.sc, s_sh.sc, sizeof saved.sc);
     int w = saved.vp[2], x = saved.sc[0];
     saved.active = 1;
-    int corner=hud_anchor(b);
+    int corner=sprite && panel_piece(p) ? 0 : hud_anchor(b);
     int active=map_active();
     if (corner==2 && sprite) ++map_hits;
     if (corner==2 && !active) corner=0;
