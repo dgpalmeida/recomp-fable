@@ -33,7 +33,8 @@ int main(void) {
     assert(hud_corner((float[]){493,371,588,451})==4);
     assert(!hud_corner((float[]){400,404,438,430}));
     assert(!hud_corner((float[]){456,300,500,330}));
-    assert(!hud_corner((float[]){40,360,552,430}));
+    assert(hud_corner((float[]){40,360,552,430})==-2);
+    assert(!hud_corner((float[]){0,0,640,480}));
     Nv2aSurface s = {.width=640,.height=480};
     Nv2aRenderState r = {.blend_enable=1,.alpha_test_enable=1};
     Nv2aPixelState p = {0};
@@ -108,6 +109,29 @@ int main(void) {
     assert(hud_pass(&mixed,2) && s_sh.sc[0]==460 && s_sh.sc[2]==180);
     font_end(&mixed);
     assert(s_sh.sc[0]==0 && s_sh.sc[2]==640);
+    for(int i=0;i<2;i++){
+        projected=i?(float[]){54,370,201,455}:(float[]){50,40,135,74};
+        FontView piece=font_begin(&s,&b);
+        font_end(&piece);
+    }
+    ++s_frame;
+    projected=(float[]){54,40,590,455};
+    FontView guild=font_begin(&s,&b);
+    assert(hud_pass_count(&guild)==8);
+    int area=0;
+    for(int i=0;i<hud_pass_count(&guild);i++){
+        assert(hud_pass(&guild,i));
+        if(i<2) assert(s_sh.vp[0]==0 && s_sh.vp[1]==(i?16:-16));
+        if(i==2 || i==7) assert(s_sh.vp[0]==160);
+        area+=s_sh.sc[2]*s_sh.sc[3];
+    }
+    assert(area==480*480);
+    font_end(&guild);
+    r.zpass_enable=1;
+    guild=font_begin(&s,&b);
+    assert(!guild.split);
+    font_end(&guild);
+    r.zpass_enable=0;
     s_frame+=2;
     assert(!map_active());
     /* Force HUD mode and place individual slices in different corners. */

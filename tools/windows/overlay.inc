@@ -57,11 +57,14 @@ static int panel_piece(const Nv2aPixelState *p)
     __atomic_fetch_add(&panel_count,1,__ATOMIC_RELAXED);
     return 1;
 }
-static int map_enabled;
+static int map_enabled, left_enabled;
+static unsigned left_hits;
 static int map_active(void)
 {
     if (map_frame != s_frame) {
         map_enabled = s_frame-map_frame == 1 && map_hits >= 3;
+        left_enabled = s_frame-map_frame == 1 && left_hits==3;
+        left_hits=0;
         map_frame = s_frame;
         map_hits = 0;
     }
@@ -76,6 +79,10 @@ static int hud_corner(const float *b)
     if (b[2] <= 214 && b[3] <= 103) return 1;
     if (b[2] <= 214 && b[1] >= 350) return 3;
     if (b[0] >= 450 && b[1] >= 350) return 4;
+    /* Shared icon atlas: one draw can span the heart and both keypads. */
+    if (b[0]<=1 && b[1]<=1 && b[2]>=639 && b[3]>=479) return 0;
+    if (b[0]<214 && (b[1]<103 || b[3]>350) &&
+        (b[2]>=450 || (b[1]<103 && b[3]>350))) return -2;
     return 0;
 }
 
@@ -119,10 +126,14 @@ static FontView font_begin(const Nv2aSurface *s, const Nv2aBatch *b)
     saved.active = 1;
     int corner=sprite && panel_piece(p) ? 0 : hud_anchor(b);
     int active=map_active();
+    if (sprite && (corner==1 || corner==3)) left_hits|=corner==1?1:2;
     if (corner==2 && sprite) ++map_hits;
     if (corner==2 && !active) corner=0;
     if (corner<0) {
-        saved.split=active && s_sh.cap[SH_SCISSOR]==1 && !r->zpass_enable;
+        if (s_sh.cap[SH_SCISSOR]==1 && !r->zpass_enable) {
+            if (left_enabled && sprite) saved.split=active?7:6;
+            else if (active && corner==-1) saved.split=3;
+        }
         if (saved.split) __atomic_fetch_add(&split_count,1,__ATOMIC_RELAXED);
         corner=0;
     }
@@ -138,20 +149,41 @@ static FontView font_begin(const Nv2aSurface *s, const Nv2aBatch *b)
     return saved;
 }
 
-/* Unprojectable batches may mix the frame and other controls. Clip them
-   into disjoint source rectangles, only moving the upper-right rectangle. */
+/* Partition mixed draws in source coordinates. Keep centre content fixed. */
+static int hud_pass_count(const FontView *v)
+{
+    return v->split>=6 ? v->split+1 : v->split ? 3 : 1;
+}
 static int hud_pass(const FontView *v,int pass)
 {
     if (!v->split) return !pass;
     int w=v->vp[2], h=v->vp[3];
     int l=v->sc[0], t=v->sc[1], r=l+v->sc[2], b=t+v->sc[3];
     int x=w*5/8, y=h/2, dx=0, dy=0;
+    if (v->split>=6) {
+        int xl=w*214/640, xr=w*450/640, top=h*103/480, bot=h*350/480;
+        int map=v->split==7;
+        int rects[][6]={
+            {0,0,xl,top,-w/8,-h/30}, {0,bot,xl,h,-w/8,h/30},
+            {xr,bot,w,h,w/8,h/30}, {xl,bot,xr,h,0,0},
+            {xl,0,map?x:w,top,0,0}, {0,top,map?x:w,y,0,0},
+            {0,y,w,bot,0,0}, {x,0,w,y,w/8,-h/30}
+        };
+        if (pass>v->split) return 0;
+        int *q=rects[pass];
+        if (l<q[0]) l=q[0];
+        if (t<q[1]) t=q[1];
+        if (r>q[2]) r=q[2];
+        if (b>q[3]) b=q[3];
+        dx=q[4]; dy=q[5];
+    } else {
     if (pass==0) { if (b>y) b=y; if (r>x) r=x; }
     if (pass==1) { if (t<y) t=y; }
     if (pass==2) {
         if (l<x) l=x;
         if (b>y) b=y;
         dx=w/8; dy=-h/30;
+    }
     }
     if (l>=r || t>=b) return 0;
     sh_viewport(v->vp[0]+w/8+dx,v->vp[1]+dy,w*3/4,h);

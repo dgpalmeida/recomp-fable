@@ -1,4 +1,4 @@
-"""Oak32 grouped upper-right HUD and item-local depth prepass."""
+"""Oak33 mixed HUD batches and item-local depth prepass."""
 import hashlib
 import json
 from pathlib import Path
@@ -29,7 +29,7 @@ gl = patch(gl, anchor, (here/'overlay.inc').read_text() + '\n' + anchor)
 anchor = '    glDrawArrays(prim_setup(b, p, t.rt ? t.sc : 1.0f), (GLint)first, (GLsizei)b->count);'
 gl = patch(gl, anchor, '''    FontView font = font_begin(s,b);
     GLenum prim=prim_setup(b,p,t.rt ? t.sc : 1.0f);
-    for (int pass=0;pass<(font.split?3:1);++pass)
+    for (int pass=0;pass<hud_pass_count(&font);++pass)
         if (hud_pass(&font,pass)) glDrawArrays(prim,(GLint)first,(GLsizei)b->count);
     font_end(&font);''')
 start = gl.index('    int measuring = !query')
@@ -53,7 +53,7 @@ gl = gl[:start] + '''    FontView font = font_begin(s,b);
     }
     int measuring = !query && !rs->zpass_enable && item_begin(s,b,clamp_z);
     if (measuring) probe_mode[__atomic_load_n(&item_count,__ATOMIC_RELAXED)] = item ? 4 : 0;
-    for (int pass=0;pass<(font.split?3:1);++pass)
+    for (int pass=0;pass<hud_pass_count(&font);++pass)
         if (hud_pass(&font,pass)) glDrawElements(prim,pb->index_count,GL_UNSIGNED_SHORT,(const void *)ioff);
     if (measuring) { glEndQuery(GL_SAMPLES_PASSED); item_pending = 1; }
     font_end(&font);
@@ -110,5 +110,5 @@ if '--stage' in sys.argv:
     raise SystemExit(0)
 sys.path.insert(0, str(here.parent))
 from publish_test import publish
-print(publish('PC', exe, 'oak32map'))
+print(publish('PC', exe, 'oak33guild'))
 exe.unlink()
